@@ -93,5 +93,3 @@ def analyse_branch_punishments(four_pillars):
             if sorted(selected) == sorted(target):
                 results.append((*positions, punishment))
     return results
-
-
