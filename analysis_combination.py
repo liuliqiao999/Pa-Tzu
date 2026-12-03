@@ -68,19 +68,21 @@ def analyse_branch_combination_priority(four_pillars):
         type_b = conflict["合局2"]
         group_a = next(group for group in branch_results[type_a] if group["柱位"] == conflict["柱位1"])
         group_b = next(group for group in branch_results[type_b] if group["柱位"] == conflict["柱位2"])
+        key_a = (type_a, group_a["柱位"])
+        key_b = (type_b, group_b["柱位"])
         status_a = group_a["合化條件"]
         status_b = group_b["合化條件"]
         if status_a > status_b:
-            preferred = type_a
+            preferred = key_a
         elif status_b > status_a:
-            preferred = type_b
+            preferred = key_b
         elif status_a == 1:
             priority_a = combination_rules.combination_branch_priority(type_a)
             priority_b = combination_rules.combination_branch_priority(type_b)
             if priority_a > priority_b:
-                preferred = type_a
+                preferred = key_a
             elif priority_b > priority_a:
-                preferred = type_b
+                preferred = key_b
             else:
                 preferred = None
         else:
@@ -124,14 +126,15 @@ def analyse_combination_final_status(four_pillars):
         group_a = (conflict["合局1"], conflict["柱位1"])
         group_b = (conflict["合局2"], conflict["柱位2"])
         preferred = conflict["優先合局"]
-        if preferred == conflict["合局1"]:
+        if preferred == group_a:
             demoted_branches.add(group_b)
-        elif preferred == conflict["合局2"]:
+        elif preferred == group_b:
             demoted_branches.add(group_a)
+        elif preferred is None:
+            demoted_branches.add(group_a)
+            demoted_branches.add(group_b)
         else:
-            # 無法決定優先級，兩組均暫時降級
-            demoted_branches.add(group_a)
-            demoted_branches.add(group_b)
+            raise ValueError("")
     # 天干五合
     for result in stem_results:
         status = result["合化條件"]
