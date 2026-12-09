@@ -1,6 +1,7 @@
 import shensha_stem
+import constant
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 def analyse_day_stem_shensha(four_pillars, shensha_function): # shensha_function 是一個函數，根據日干返回對應的神煞地支列表
     # 分析以日干為基準的神煞所在柱位

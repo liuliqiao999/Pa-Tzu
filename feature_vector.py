@@ -3,7 +3,7 @@ import numpy as np
 from itertools import combinations
 
 ########## /////----------常量定義----------///// ##########
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 punishment_types = ["寅巳申", "丑未戌", "子卯", "辰自刑", "午自刑", "酉自刑", "亥自刑"]
 
@@ -98,7 +98,8 @@ def full_pillar_matrix(features):
 
 ########## /////----------干支關係矩陣----------///// ##########
 def relation_matrix(relations):
-    matrix = np.zeros((4, 4), dtype = int)
+    n = len(pillars)
+    matrix = np.zeros((n, n), dtype = int)
     for relation in relations:
         pillar_a, pillar_b = relation[:2] #analysis_relations.py
         i = pillars.index(pillar_a)
@@ -182,7 +183,7 @@ def combination_vectors(features):
 ########## /////----------神煞矩陣----------///// ##########
 def shensha_matrix(features):
     shensha = features["原局"]["神煞"]
-    matrix = np.zeros((len(shensha_types), 4), dtype = int)
+    matrix = np.zeros((len(shensha_types), len(pillars)), dtype = int)
     for name, positions in shensha.items():
         matrix[shensha_types.index(name)] = multi_hot_vector(positions, pillars)
     return matrix
@@ -220,14 +221,21 @@ def period_relation_vectors(period):
 
 
 ########## /////----------歲運多柱關係----------///// ##########
-def period_multi_pillar_vectors(period):
+def period_multi_pillar_vectors(period, prefix):
     results = {}
     relations = period["刑沖合害"]
-    positions = pillars + ["period"]
+    if prefix == "大運":
+        positions = constant.luck_pillars
+        period_position = "luck"
+    elif prefix == "流年":
+        positions = constant.annual_pillars
+        period_position = "annual"
+    else:
+        raise ValueError("Invalid period prefix")
     for relation_type in ["地支三合", "地支三會"]:
         results[relation_type] = []
         for combination in relations[relation_type]:
-            vector = multi_hot_vector(list(combination) + ["period"], positions)
+            vector = multi_hot_vector(list(combination) + [period_position], positions)
             results[relation_type].append(vector)
     return results
 
@@ -240,20 +248,22 @@ def period_punishment_vectors(features, prefix):
     period_pillar = period[f"{prefix}干支"]
     branches = [four_pillars[pillar][1] for pillar in pillars]
     branches.append(period_pillar[1])
+    n = len(branches)
+    period_index = n - 1
     punishments = period["刑沖合害"]["地支相刑"]
     for punishment in punishments:
         if punishment.endswith("自刑"):
             target = [punishment[0]] * 2
         else:
             target = list(punishment)
-        for indices in combinations(range(5), len(target)):
+        for indices in combinations(range(n), len(target)):
             # 必須包含大運或流年
-            if 4 not in indices:
+            if period_index not in indices:
                 continue
             selected = [branches[i] for i in indices]
             if sorted(selected) != sorted(target):
                 continue
-            vector = np.zeros(5, dtype = int)
+            vector = np.zeros(n, dtype = int)
             vector[list(indices)] = 1
             results.append({"柱位": vector, "相刑類型": punishment_type_vector([punishment])})
     return results
@@ -291,7 +301,7 @@ def period_vectors(features, prefix):
     results["藏干喜忌"] = np.array([favourability_code(value) for value in period[f"{prefix}藏干喜忌"]], dtype = int)
     results["喜忌加權"] = np.array(period[f"{prefix}喜忌加權"], dtype = float)
     results["干支關係"] = period_relation_vectors(period)
-    results["多柱關係"] = period_multi_pillar_vectors(period)
+    results["多柱關係"] = period_multi_pillar_vectors(period, prefix)
     results["地支相刑"] = period_punishment_vectors(features, prefix)
     results["合局"] = period_combination_vectors(period)
     results["神煞"] = period_shensha_vector(period, prefix)
@@ -321,7 +331,7 @@ def luck_annual_combination_vectors(interaction):
 def three_layer_relation_vectors(interaction):
     results = {}
     relations = interaction["三層關係"]
-    positions = pillars + ["luck", "annual"]
+    positions = constant.all_pillars
     for name in ["地支三合", "地支三會"]:
         results[name] = []
         for pillar in relations[name]:
@@ -369,7 +379,7 @@ def three_layer_punishment_vectors(features):
             punishment = "丑未戌"
         else:
             raise ValueError("Invalid three-layer punishment")
-        vector = multi_hot_vector([pillar, "luck", "annual"], pillars + ["luck", "annual"])
+        vector = multi_hot_vector([pillar, "luck", "annual"], constant.all_pillars)
         results.append({"柱位": vector,"相刑類型": punishment_type_vector([punishment])})
     return results
 

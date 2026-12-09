@@ -1,7 +1,8 @@
 import rules
 from itertools import combinations
+import constant
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 def analyse_stem_combinations(four_pillars):
     # 分析天干五合, 返回：(柱位1, 柱位2, 合化五行)

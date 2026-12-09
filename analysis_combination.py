@@ -1,7 +1,8 @@
 import combination_rules
 import analysis_relations
+import constant
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 # 分析原局天干五合及其合化條件
 def analyse_stem_five_combinations(four_pillars):

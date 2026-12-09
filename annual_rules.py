@@ -9,7 +9,7 @@ import shensha_stem
 import shensha_day
 
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 ## 流年
 def annual_pillar(solar_date):

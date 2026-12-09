@@ -7,7 +7,7 @@ import rules
 def analyse_stem_ten_gods(four_pillars):
     day_stem = four_pillars["day"][0]
     result = []
-    for pillar in ["year", "month", "day", "hour"]:
+    for pillar in constant.natal_pillars:
         target_stem = four_pillars[pillar][0]
         god = rules.ten_god(day_stem, target_stem)
         result.append(god)
@@ -18,7 +18,7 @@ def analyse_stem_ten_gods(four_pillars):
 def analyse_hidden_ten_gods(four_pillars):
     day_stem = four_pillars["day"][0]
     result = []
-    for pillar in ["year", "month", "day", "hour"]:
+    for pillar in constant.natal_pillars:
         target_branch = four_pillars[pillar][1]
         hidden_stems = constant.hidden_stems(target_branch)
         hidden_gods = []
@@ -40,7 +40,7 @@ def ten_god_counts(four_pillars):
         god = rules.ten_god(day_stem, stem)
         counts[constant.ten_gods.index(god)] += 1
     # 計算地支藏干
-    for pillar in ["year", "month", "day", "hour"]:
+    for pillar in constant.natal_pillars:
         branch = four_pillars[pillar][1]
         hidden_stems = constant.hidden_stems(branch)
         for hidden_stem in hidden_stems:
@@ -62,7 +62,7 @@ def ten_god_strength(four_pillars):
         god = rules.ten_god(day_stem, stem)
         strengths[constant.ten_gods.index(god)] += 3
     # 計算地支藏干
-    for pillar in ["year", "month", "day", "hour"]:
+    for pillar in constant.natal_pillars:
         branch = four_pillars[pillar][1]
         hidden_stems = constant.hidden_stems(branch)
         for i, hidden_stem in enumerate(hidden_stems):

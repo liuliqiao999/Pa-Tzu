@@ -1,6 +1,7 @@
 import shensha_year
+import constant
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 def analyse_year_branch_shensha(four_pillars, shensha_function):
     # 分析以年支為基準的神煞所在柱位

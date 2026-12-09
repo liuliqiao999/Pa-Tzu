@@ -8,7 +8,6 @@ import analysis_luck
 import analysis_annual
 import analysis_interaction
 
-pillars = ["year", "month", "day", "hour"]
 
 ########## /////----------五行特徵----------///// ##########
 def extract_element_features(four_pillars):

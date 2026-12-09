@@ -33,6 +33,13 @@ solar_terms = [
     "立冬", "小雪", "大雪", "冬至", "小寒", "大寒"
 ]
 
+# Pillar positions
+natal_pillars = ["year", "month", "day", "hour"] #原局
+luck_pillars = natal_pillars + ["luck"]          #原局 & 大運
+annual_pillars = natal_pillars + ["annual"]      #原局 & 流年
+all_pillars = natal_pillars + ["luck", "annual"] #原局 & 大運 & 流年
+
+
 def stems_elements(stem):
     #根據天干返回五行
     #規則：甲乙屬木，丙丁屬火，戊己屬土，庚辛屬金，壬癸屬水

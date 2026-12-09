@@ -3,7 +3,7 @@ import rules
 import analysis_relations
 from itertools import combinations
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 # 判斷天干五合的柱位距離 0 = 緊貼合, 1 = 隔一柱, 2 = 隔兩柱
 def combination_stem_distance(pillar_a, pillar_b):
@@ -59,7 +59,7 @@ def combination_stem_five_rooted(four_pillars):
     results = []
     for pillar_a, pillar_b, element in analysis_relations.analyse_stem_combinations(four_pillars):
         rooted = False
-        for pillar in ["year", "month", "day", "hour"]:
+        for pillar in pillars:
             branch = four_pillars[pillar][1]
             for hidden_stem in constant.hidden_stems(branch):
                 if constant.stems_elements(hidden_stem) == element:
@@ -76,7 +76,7 @@ def combination_stem_five_restrained(four_pillars):
     results = []
     for pillar_a, pillar_b, element in analysis_relations.analyse_stem_combinations(four_pillars):
         restrained = False
-        for pillar in ["year", "month", "day", "hour"]:
+        for pillar in pillars:
             if pillar in [pillar_a, pillar_b]:
                 continue
             stem = four_pillars[pillar][0]
@@ -91,7 +91,7 @@ def combination_stem_five_restrained(four_pillars):
 def combination_branch_clashed(four_pillars, combined_pillars): # combined_pillars：參與合局的柱位
     for pillar in combined_pillars:
         branch = four_pillars[pillar][1]
-        for other_pillar in ["year", "month", "day", "hour"]:
+        for other_pillar in pillars:
             if other_pillar in combined_pillars:
                 continue
             other_branch = four_pillars[other_pillar][1]

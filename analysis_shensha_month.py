@@ -1,6 +1,7 @@
 import shensha_month
+import constant
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 def analyse_tin_dak(four_pillars):
     # 分析天德貴人所在柱位

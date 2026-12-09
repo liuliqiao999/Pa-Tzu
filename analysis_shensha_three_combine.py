@@ -1,6 +1,7 @@
 import shensha_three_combine
+import constant
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 # 三合局主要看日支, 有些流派在部分神煞會 年支/日支一起看
 # 默認只看日支
