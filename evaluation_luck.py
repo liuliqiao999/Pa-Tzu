@@ -518,23 +518,14 @@ def evaluate_luck_shensha(features):
     return results
 
 ########## /////----------大運綜合評估----------///// ##########
-########## /////----------大運綜合評估----------///// ##########
 def evaluate_luck(features, luck_weight):
     # Validation
     if not np.isfinite(luck_weight) or luck_weight < 0:
         raise ValueError("Luck weight must be finite and non-negative")
-
     ########## Intermediate Results ##########
     luck_elements = evaluate_luck_elements(features)
-
-    luck_element_balance = evaluate_luck_element_balance(
-        features, luck_elements, luck_weight
-    )
-
-    luck_day_master = evaluate_luck_day_master(
-        features, luck_element_balance, luck_weight
-    )
-
+    luck_element_balance = evaluate_luck_element_balance(features, luck_elements, luck_weight)
+    luck_day_master = evaluate_luck_day_master(features, luck_element_balance, luck_weight)
     ########## Results ##########
     results = {
         "大運權重": luck_weight,

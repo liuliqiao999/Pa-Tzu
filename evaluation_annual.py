@@ -42,7 +42,6 @@ def evaluate_annual_elements(features):
     for element, strength in zip(elements, strengths):
         relation = rules.element_relation(day_element, element)
         relation_strengths[relation + 2] += strength
-    # normalised
     ########## Distribution Evaluation ##########
     count_distribution = evaluation_utils.evaluate_distribution(counts)
     strength_distribution = evaluation_utils.evaluate_distribution(strengths)
