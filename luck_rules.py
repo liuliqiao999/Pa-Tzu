@@ -9,7 +9,7 @@ import shensha_month
 import shensha_stem
 import shensha_day
 
-pillars = ["year", "month", "day", "hour"]
+pillars = constant.natal_pillars
 
 ########### 大運 ###########
 # 出生年干 陽干男順女逆，陰干男逆女順
