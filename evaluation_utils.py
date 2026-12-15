@@ -15,6 +15,23 @@ def validate_nonnegative_vector(values):
         raise ValueError("Vector contains negative values")
     return values
 
+# Discrete value validation
+def is_binary(values):
+    values = np.asarray(values)
+    return bool(np.all((values == 0) | (values == 1)))
+
+def is_ternary(values):
+    values = np.asarray(values)
+    return bool(np.all((values == -1) | (values == 0) | (values == 1)))
+
+def is_five_state(values):
+    values = np.asarray(values)
+    return bool(np.all((values == -2) | (values == -1) | (values == 0) | (values == 1) | (values == 2)))
+
+def is_root_level(values):
+    values = np.asarray(values)
+    return bool(np.all((values == 0) | (values == 1) | (values == 2) | (values == 3)))
+
 ########## /////----------Linear Superposition----------///// ##########
 # F_eff = F_0 + sum(weight_i * F_i)
 # All vectors must have the same shape; All weights must be finite and non-negative
@@ -56,11 +73,11 @@ def calculate_normalised_HHI(values, normalised = False):
     p = values if normalised else normalise_distribution(values)
     if p is None or len(p) <= 1:
         return None
-    HHI = np.sum(p ** 2)
+    HHI = np.dot(p, p)
     HHI_min = 1.0 / len(p)
     HHI_max = 1.0
-    score = (HHI - HHI_min) / (HHI_max - HHI_min)
-    return float(np.clip(score, 0.0, 1.0))
+    score = float((HHI - HHI_min) / (HHI_max - HHI_min))
+    return min(max(score, 0.0), 1.0)
 
 
 # Shannon entropy
@@ -70,9 +87,9 @@ def calculate_normalised_entropy(values, normalised = False):
     if p is None or len(p) <= 1:
         return None
     p_nonzero = p[p > 0]
-    entropy = -np.sum(p_nonzero * np.log2(p_nonzero))
-    score = entropy / np.log2(len(p))
-    return float(np.clip(score, 0.0, 1.0))
+    entropy = -np.dot(p_nonzero, np.log2(p_nonzero))
+    score = float(entropy / np.log2(len(p)))
+    return min(max(score, 0.0), 1.0)
 
 # Total Variation Distance (TVD)
 # TVD = 0.5 * sum(|p_i - q_i|)
@@ -93,8 +110,8 @@ def calculate_total_variation_distance(vector_a, vector_b, normalised = False):
         return None
     if p.shape != q.shape:
         raise ValueError("Distributions must have the same shape")
-    distance = 0.5 * np.sum(np.abs(p - q))
-    return float(np.clip(distance, 0.0, 1.0))
+    distance = float(0.5 * np.sum(np.abs(p - q)))
+    return min(max(distance, 0.0), 1.0)
 
 # Jaccard Similarity； J(A, B) = |A intersection B| / |A union B|
 # Empty union -> None
@@ -104,7 +121,7 @@ def calculate_jaccard_similarity(a, b, binary=False):
         b = np.asarray(b)
         if a.shape != b.shape:
             raise ValueError("Binary arrays must have the same shape")
-        if not np.all(np.isin(a, [0, 1])) or not np.all(np.isin(b, [0, 1])):
+        if not is_binary(a) or not is_binary(b):
             raise ValueError("Expected binary arrays")
         intersection = np.count_nonzero(np.logical_and(a, b))
         union = np.count_nonzero(np.logical_or(a, b))
@@ -126,6 +143,94 @@ def evaluate_distribution(values):
         "比例": ratios,
         "集中度": calculate_normalised_HHI(ratios, normalised = True),
         "信息熵": calculate_normalised_entropy(ratios, normalised = True)
+    }
+
+# 帶有效性標記的二元特徵評估
+def evaluate_masked_binary(data):
+    values = np.asarray(data["向量"])
+    valid = np.asarray(data["有效"])
+    if values.ndim != 1 or values.shape != valid.shape:
+        raise ValueError("Invalid masked binary vector shape")
+    if not is_binary(values):
+        raise ValueError("Expected binary values")
+    if not is_binary(valid):
+        raise ValueError("Expected binary validity mask")
+    total = len(values)
+    valid_count = int(np.count_nonzero(valid))
+    positive_count = int(np.count_nonzero((values == 1) & (valid == 1)))
+    return {
+        "總數量": total,
+        "有效數量": valid_count,
+        "未知數量": total - valid_count,
+        "成立數量": positive_count,
+        "不成立數量": valid_count - positive_count,
+        "成立比例": (float(positive_count / valid_count) if valid_count > 0 else None),
+        "有效比例": (float(valid_count / total) if total > 0 else None)
+    }
+
+########## /////----------柱位矩陣評估----------///// ##########
+# Rows: candidate features; Columns: pillar positions
+# Invalid rows are excluded using the validity mask
+def evaluate_position_matrix(data, positions):
+    results = {}
+    matrix = np.asarray(data["矩陣"])
+    valid = np.asarray(data["有效"])
+    ########## Validation ##########
+    if matrix.ndim != 2:
+        raise ValueError("Invalid position matrix dimension")
+    if matrix.shape[1] != len(positions):
+        raise ValueError("Invalid number of pillar positions")
+    if valid.shape != (matrix.shape[0],):
+        raise ValueError("Invalid position validity mask shape")
+    if not is_binary(matrix):
+        raise ValueError("Position matrix must be binary")
+    if not is_binary(valid):
+        raise ValueError("Invalid position validity mask")
+    ########## Valid Position Matrix ##########
+    valid_matrix = matrix[valid == 1]
+    total = matrix.shape[0]
+    valid_count = valid_matrix.shape[0]
+    ########## Candidate Coverage ##########
+    candidate_counts = np.sum(matrix, axis = 1)
+    candidate_counts = np.where(valid == 1, candidate_counts, 0)
+    ########## Position Distribution ##########
+    position_counts = np.sum(valid_matrix, axis = 0)
+    statistics = evaluate_distribution(position_counts)
+    ########## Results ##########
+    results["柱位順序"] = list(positions)
+    results["柱位矩陣"] = matrix
+    results["有效向量"] = valid.astype(int)
+    results["總數量"] = total
+    results["有效數量"] = valid_count
+    results["未知數量"] = total - valid_count
+    results["候選柱位數量"] = {"向量": candidate_counts, "有效": valid.astype(int)}
+    results["各柱位數量"] = position_counts
+    results["各柱位比例"] = statistics["比例"]
+    results["柱位集中度"] = statistics["集中度"]
+    results["柱位信息熵"] = statistics["信息熵"]
+    results["覆蓋柱位"] = [position for position, count in zip(positions, position_counts) if count > 0]
+    results["柱位覆蓋比例"] = (float(np.count_nonzero(position_counts) / len(positions)) if len(positions) > 0 and valid_count > 0 else None)
+    return results
+
+# 五行生剋關係分布評估 Relation order: [-2, -1, 0, 1, 2]
+def evaluate_element_relations(relations):
+    relations = np.asarray(relations)
+    if relations.ndim != 1:
+        raise ValueError("Expected a one-dimensional relation vector")
+    if not is_five_state(relations):
+        raise ValueError("Invalid element relation")
+    counts = np.array([np.count_nonzero(relations == relation) for relation in [-2, -1, 0, 1, 2]], dtype = int)
+    statistics = evaluate_distribution(counts)
+    ratios = statistics["比例"]
+    return {
+        "關係順序": list(constant.five_element_actions),
+        "關係數量": counts,
+        "關係比例": ratios,
+        "關係集中度": statistics["集中度"],
+        "關係信息熵": statistics["信息熵"],
+        "生扶比例": (float(ratios[1] + ratios[2]) if ratios is not None else None),
+        "受剋比例": (float(ratios[0]) if ratios is not None else None),
+        "洩耗比例": (float(ratios[3] + ratios[4]) if ratios is not None else None)
     }
 
 def evaluate_single_structure(structure, strengths, include_alignment = False):
@@ -223,7 +328,7 @@ def validate_adjacency_matrix(matrix, pillars):
     n = len(pillars)
     if matrix.shape != (n, n):
         raise ValueError("Invalid adjacency matrix shape")
-    if not np.all(np.isin(matrix, [0, 1])):
+    if not is_binary(matrix):
         raise ValueError("Adjacency matrix must be binary")
     if not np.array_equal(matrix, matrix.T):
         raise ValueError("Adjacency matrix must be symmetric")
@@ -290,7 +395,7 @@ def validate_incidence_matrix(matrix, pillars):
         raise ValueError("Expected a two-dimensional matrix")
     if matrix.shape[0] != len(pillars):
         raise ValueError("Invalid incidence matrix shape")
-    if not np.all(np.isin(matrix, [0, 1])):
+    if not is_binary(matrix):
         raise ValueError("Incidence matrix must be binary")
     if np.any(np.sum(matrix, axis = 0) < 2):
         raise ValueError("Each hyperedge must contain at least two vertices")
@@ -328,7 +433,7 @@ def evaluate_cross_layer_relations(vector, pillars):
     # Validation
     if vector.shape != (n,):
         raise ValueError("Invalid cross-layer relation vector shape")
-    if not np.all(np.isin(vector, [0, 1])):
+    if not is_binary(vector):
         raise ValueError("Cross-layer relation vector must be binary")
     vector = vector.astype(int)
     edge_count = int(np.sum(vector))
@@ -409,7 +514,7 @@ def evaluate_pair_multiplex_relations(relation_vector, relation_types, pillars):
         raise ValueError("Expected exactly two pillars")
     if relation_vector.shape != (len(relation_types),):
         raise ValueError("Invalid pairwise relation vector shape")
-    if not np.all(np.isin(relation_vector, [0, 1])):
+    if not is_binary(relation_vector):
         raise ValueError("Relation vector must be binary")
     if len(set(relation_types)) != len(relation_types):
         raise ValueError("Relation types must be unique")
@@ -478,7 +583,7 @@ def evaluate_combination_status(statuses):
     statuses = np.asarray(statuses)
     if statuses.ndim != 1:
         raise ValueError("Expected a one-dimensional state vector")
-    if not np.all(np.isin(statuses, [-1, 0, 1])):
+    if not is_ternary(statuses):
         raise ValueError("Invalid combination state")
     total = len(statuses)
     # State counts, order: [-1, 0, 1]

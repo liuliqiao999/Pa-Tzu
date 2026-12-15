@@ -33,6 +33,22 @@ solar_terms = [
     "立冬", "小雪", "大雪", "冬至", "小寒", "大寒"
 ]
 
+# 根據十二節返回對應月支
+# 節氣索引：立春 = 0, 驚蟄 = 2, ..., 小寒 = 22; 地支索引：子 = 0, 丑 = 1, 寅 = 2, ...
+def term_month_branch(term):
+    index = solar_terms.index(term)
+    # 只有十二節可以作為月令起點
+    if index % 2 != 0:
+        raise ValueError("Solar term must be a Jie term")
+    branch_index = (index // 2 + 2) % 12
+    return twelve_branches[branch_index]
+
+# 根據月支返回對應的起始節, inverse function of term_month_branch(term)
+def month_branch_term(branch):
+    index = twelve_branches.index(branch)
+    term_index = 2 * ((index - 2) % 12)
+    return solar_terms[term_index]
+
 # Pillar positions
 natal_pillars = ["year", "month", "day", "hour"] #原局
 luck_pillars = natal_pillars + ["luck"]          #原局 & 大運

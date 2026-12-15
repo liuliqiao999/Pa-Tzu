@@ -2,6 +2,7 @@ import rules
 import constant
 import analysis_five_elements
 import luck_rules
+import analysis_seasonal
 
 # 大運天干五行關係
 def luck_stem_element_relation(four_pillars, luck_pillar):
@@ -210,8 +211,8 @@ def luck_shensha_summary(four_pillars, luck_pillar):
     }
 
 # 整合大運基礎分析
-def luck_basic_analysis(four_pillars, luck_pillar):
-    return {
+def luck_basic_analysis(four_pillars, luck_pillar, natal_seasonal = None):
+    results = {
         "大運干支": luck_pillar,
         "大運天干十神": luck_rules.luck_stem_ten_god(four_pillars, luck_pillar),
         "大運藏干十神": luck_rules.luck_hidden_ten_gods(four_pillars, luck_pillar),
@@ -230,3 +231,6 @@ def luck_basic_analysis(four_pillars, luck_pillar):
         "地支三會喜忌": luck_three_meeting_favourability(four_pillars, luck_pillar),
         "大運神煞": luck_shensha_summary(four_pillars, luck_pillar)
     }
+    if natal_seasonal is not None:
+        results["季節"] = analysis_seasonal.analyse_period_seasonal(luck_pillar, natal_seasonal)
+    return results

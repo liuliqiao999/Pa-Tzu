@@ -36,26 +36,10 @@ def get_year_branch(solar_date):
 
 ########## 月柱 ##########
 def get_month_branch(solar_date):
-    # 只有日期時，暫時以中午 12:00 作為近似時間
-    if not isinstance(solar_date, datetime.datetime): 
+    if not isinstance(solar_date, datetime.datetime):
         solar_date = datetime.datetime.combine(solar_date, datetime.time(12, 0))
-    # 尋找最近一個已經發生的節
     term_name, _ = get_nearest_solar_term(solar_date, -1, jie_terms)
-    term_month_branches = {
-        "立春": "寅",
-        "驚蟄": "卯",
-        "清明": "辰",
-        "立夏": "巳",
-        "芒種": "午",
-        "小暑": "未",
-        "立秋": "申",
-        "白露": "酉",
-        "寒露": "戌",
-        "立冬": "亥",
-        "大雪": "子",
-        "小寒": "丑"
-    }
-    return term_month_branches[term_name]
+    return constant.term_month_branch(term_name)
 
 ## 當然也可以用constant.ten_stems[month_gz.tg]直接得到月干，但這裡是為了展示五虎遁的計算方法
 # 五虎遁：根據年干和月支計算月干
@@ -207,3 +191,29 @@ def get_lichun_datetime(year):
     target_datetime = datetime.datetime(year, 1, 1)
     term_name, term_datetime = get_nearest_solar_term(target_datetime, 1, ["立春"])
     return term_datetime
+
+########## /////----------月令時間區間----------///// ##########
+# 月令時間區間採用左閉右開：[start, end); 使用實際出生時刻，不受子時換日規則影響
+def get_month_term_interval(birth_datetime):
+    if not isinstance(birth_datetime, datetime.datetime):
+        raise TypeError("Birth datetime must be a datetime object")
+    # 當前月令開始的交節時間
+    start_term, start_datetime = get_nearest_solar_term(birth_datetime, -1, jie_terms)
+    # 下一個月令開始的交節時間; 避免恰好交節時，正反向搜尋返回同一個節
+    end_term, end_datetime = get_nearest_solar_term(start_datetime + datetime.timedelta(seconds = 1), 1, jie_terms)
+    # 月令時間長度及已經經過的時間
+    duration = (end_datetime - start_datetime).total_seconds()
+    elapsed = (birth_datetime - start_datetime).total_seconds()
+    # 驗證時間區間
+    if not (0 <= elapsed < duration):
+        raise ValueError("Invalid month term interval")
+    return {
+        "月支": constant.term_month_branch(start_term),
+        "起始節": start_term,
+        "結束節": end_term,
+        "起始時間": start_datetime,
+        "結束時間": end_datetime,
+        "已過日數": elapsed / 86400,
+        "月令總日數": duration / 86400,
+        "月令進度": elapsed / duration
+    }

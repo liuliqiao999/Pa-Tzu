@@ -1,0 +1,12 @@
+[default]
+system = xu_le_wu
+
+[san_ming_tong_hui]
+name = 三命通會
+source = 三命通會・卷二・論人元司事
+file = san_ming_tong_hui.txt
+
+[xu_le_wu]
+name = 徐樂吾
+source = 子平真詮評注・十二月令人元司令分野表
+file = xu_le_wu.txt

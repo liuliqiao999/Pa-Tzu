@@ -2,6 +2,7 @@ import interaction_rules
 import rules
 import constant
 import analysis_five_elements
+import analysis_seasonal
 
 # 大運與流年的干支關係
 def luck_annual_interactions(luck_pillar, annual_pillar):
@@ -138,8 +139,9 @@ def three_layer_favourability(four_pillars, luck_pillar, annual_pillar):
     return {"地支三合喜忌": combine_results, "地支三會喜忌": meeting_results}
 
 # 原局、大運、流年交互分析總結
-def interaction_basic_analysis(four_pillars, luck_pillar, annual_pillar):
-    return {"大運流年關係": luck_annual_interactions(luck_pillar, annual_pillar),
+def interaction_basic_analysis(four_pillars, luck_pillar, annual_pillar, luck_seasonal = None, annual_seasonal = None):
+    results = {
+        "大運流年關係": luck_annual_interactions(luck_pillar, annual_pillar),
         "大運流年合局五行": luck_annual_combination_elements(luck_pillar, annual_pillar),
         "大運流年半合半會五行": luck_annual_half_elements(luck_pillar, annual_pillar),
         "大運流年合局喜忌": luck_annual_combination_favourability(four_pillars, luck_pillar, annual_pillar),
@@ -148,4 +150,8 @@ def interaction_basic_analysis(four_pillars, luck_pillar, annual_pillar):
         "三層合局喜忌": three_layer_favourability(four_pillars, luck_pillar, annual_pillar),
         "歲運特殊關係": special_interactions(luck_pillar, annual_pillar),
         "原局大運特殊關係": original_luck_special(four_pillars, luck_pillar),
-        "原局流年特殊關係": original_annual_special(four_pillars, annual_pillar)}
+        "原局流年特殊關係": original_annual_special(four_pillars, annual_pillar)
+    }
+    if luck_seasonal is not None and annual_seasonal is not None:
+        results["季節"] = analysis_seasonal.analyse_interaction_seasonal(luck_pillar, annual_pillar, luck_seasonal, annual_seasonal)
+    return results

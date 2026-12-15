@@ -1,0 +1,7 @@
+[default]
+system = qiong_tong_bao_jian
+
+[qiong_tong_bao_jian]
+name = 窮通寶鑑
+source = 窮通寶鑑・各日干四季論
+file = qiong_tong_bao_jian.txt

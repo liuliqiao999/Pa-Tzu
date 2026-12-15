@@ -2,6 +2,7 @@ import annual_rules
 import rules
 import constant
 import analysis_five_elements
+import analysis_seasonal
 
 # 流年天干五行關係
 def annual_stem_element_relation(four_pillars, solar_date):
@@ -213,9 +214,11 @@ def annual_shensha_summary(four_pillars, solar_date):
     }
 
 # 整合流年基礎分析
-def annual_basic_analysis(four_pillars, solar_date):
-    return {
-        "流年干支": annual_rules.annual_pillar(solar_date),
+def annual_basic_analysis(four_pillars, solar_date, natal_seasonal = None):
+    annual_pillar = annual_rules.annual_pillar(solar_date)
+
+    results = {
+        "流年干支": annual_pillar,
         "流年天干十神": annual_rules.annual_stem_ten_god(four_pillars, solar_date),
         "流年藏干十神": annual_rules.annual_hidden_ten_gods(four_pillars, solar_date),
         "流年天干喜忌": annual_stem_favourability(four_pillars, solar_date),
@@ -233,4 +236,7 @@ def annual_basic_analysis(four_pillars, solar_date):
         "地支三會喜忌": annual_three_meeting_favourability(four_pillars, solar_date),
         "流年神煞": annual_shensha_summary(four_pillars, solar_date)
     }
+    if natal_seasonal is not None:
+        results["季節"] = analysis_seasonal.analyse_period_seasonal(annual_pillar, natal_seasonal)
+    return results
 
