@@ -1,7 +1,10 @@
-
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # VS Code
 .vscode/
+
+# macOS
+.DS_Store
