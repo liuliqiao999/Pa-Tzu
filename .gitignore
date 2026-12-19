@@ -8,3 +8,7 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Local test files
+/core/test.py
+/core/test_*.py
