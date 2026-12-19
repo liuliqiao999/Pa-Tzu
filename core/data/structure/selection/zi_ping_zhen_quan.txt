@@ -1,0 +1,52 @@
+[monthly_basis]
+primary_source monthly_command
+external_source visible_stems branch_combinations
+external_use 財官殺食
+
+[visibility]
+main_qi_absent single_other_visible use_visible
+main_qi_absent multiple_other_visible ?
+main_qi_visible no_other_visible ?
+main_qi_visible single_other_visible ?
+main_qi_visible multiple_other_visible ?
+all_hidden_absent ?
+
+[combination]
+three_combine use_combined
+three_meeting ?
+half_combine ?
+arched_combine ?
+
+[mixed_qi]
+month_branches 辰戌丑未
+single_visible single_use
+multiple_visible joint_use
+single_combination single_use
+visible_and_combination joint_use
+visible_and_combination_same_group ?
+no_visible_and_combination ?
+multiple_combination ?
+
+[monthly_special]
+建祿 external_use
+月劫 external_use
+陽刃 retain
+
+[structure_classification]
+建祿 祿劫
+月劫 祿劫
+陽刃 陽刃
+
+[transformation]
+丁 亥 three_combine 木 印星
+己 申 hidden_absent 庚 hidden_visible 壬 正財
+辛 寅 hidden_absent 甲 hidden_visible 丙 正官
+
+[coexisting]
+辛 寅 甲丙 正財 正官
+
+[conditional_structure]
+甲 辰 hidden_visible 乙 月劫
+
+[exceptions]
+丁 巳 巳丑會 財星

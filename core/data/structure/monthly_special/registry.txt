@@ -1,0 +1,17 @@
+[default]
+system = zi_ping_zhen_quan
+
+[zi_ping_zhen_quan]
+name = 子平真詮
+source = 子平真詮・論建祿月劫、論陽刃
+file = zi_ping_zhen_quan.txt
+
+[xu_le_wu]
+name = 徐樂吾
+source = 子平真詮評注
+file = xu_le_wu.txt
+
+[san_ming_tong_hui]
+name = 三命通會
+source = 三命通會
+file = san_ming_tong_hui.txt
