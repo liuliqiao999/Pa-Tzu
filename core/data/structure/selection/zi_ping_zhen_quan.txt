@@ -50,3 +50,47 @@ multiple_combination ?
 
 [exceptions]
 丁 巳 巳丑會 財星
+
+[lu_jie_use]
+candidates 財星 正官 七殺 食傷
+正官 visible
+正官 support 財星 印星
+財星 support 食傷
+七殺 controlled
+食傷 absent 財星 官殺
+
+[lu_jie_transformation]
+比劫 財星
+比劫 食傷
+
+[lu_jie_exceptions]
+財星 visible_single rooted
+正官 remove 傷官
+官殺 remove 七殺
+七殺 remove 七殺 retain 財星
+
+[yang_ren_use]
+candidates 正官 七殺 財星
+正官 support 財星 印星
+七殺 support 財星 印星
+七殺 avoid controlled
+財星 rooted_deep support 食傷
+
+[yang_ren_quality]
+官殺 visible rooted_deep high
+官殺 hidden_only low
+官殺 visible rooted_shallow low
+
+[yang_ren_transformation]
+戊 午 visible ? fire_combination 印星
+
+[yang_ren_exceptions]
+正官 blade_visible retain 正官
+七殺 blade_combined
+印星 protect 正官
+七殺 excessive
+食傷 control 七殺
+官殺 remove 正官 retain 七殺
+丙 午 support 財星 印星
+戊 午 transformed 印星 visible 官殺 retain 印星
+戊 午 transformed 印星 visible 財星 七殺 remove 印星 retain 七殺
