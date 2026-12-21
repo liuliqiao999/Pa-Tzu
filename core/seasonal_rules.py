@@ -17,30 +17,36 @@ seasonal_data_path = Path(__file__).resolve().parent / "data"
 monthly_command_path = seasonal_data_path / "monthly_command"
 climate_regulation_path = seasonal_data_path / "climate_regulation"
 
+
 ########## /////----------人元司令----------///// ##########
 # 人元司令規則由 data/monthly_command 提供, 默認體系由 registry.txt 指定
-# 每個月令以傳統30日為基準; 每個階段：(司令符號, 持續日數)
+# 每月以傳統 30 日為基準，逐段記錄司令符號及持續日數。
 # 排列順序為交節後的時間先後, 而非藏干力量順序
 # 多個天干共同司令時, 不額外拆分其持續日數
 # 艮、坤並非十天干, 因此不指定具體天干及陰陽
 command_special_elements = {"艮": "土", "坤": "土"}
 
+
 # 返回默認人元司令規則體系
 def get_default_command_system():
     return _get_default_rule_system(monthly_command_path)
+
 
 # 返回所有已註冊的人元司令規則體系
 def get_command_systems():
     return _get_rule_systems(monthly_command_path)
 
+
 # 校驗並返回指定人元司令規則體系
 def _resolve_command_system(command_system):
     return _resolve_rule_system(monthly_command_path, command_system)
+
 
 # 返回指定人元司令規則體系的文獻資訊
 def get_command_metadata(command_system = None):
     metadata = _get_rule_metadata(monthly_command_path, command_system)
     return {"name": metadata["name"], "source": metadata["source"]}
+
 
 # 根據司令符號返回對應五行列表
 def get_command_elements(command):
@@ -56,6 +62,7 @@ def get_command_elements(command):
             raise ValueError(f"Invalid command symbol: {symbol}")
     return elements
 
+
 # 校驗司令階段符號
 def _validate_command_symbols(command):
     get_command_elements(command)
@@ -63,6 +70,7 @@ def _validate_command_symbols(command):
         raise ValueError(f"Duplicate command symbols: {command}")
     if len(command) > 1 and any(symbol in command_special_elements for symbol in command):
         raise ValueError(f"Invalid joint command: {command}")
+
 
 # 解析及校驗單個月令的人元司令分日表
 def _parse_command_periods(values):
@@ -87,6 +95,7 @@ def _parse_command_periods(values):
         raise ValueError("Monthly command duration must equal 30 days")
     return tuple(periods)
 
+
 # 讀取、解析及緩存指定人元司令規則體系
 @lru_cache(maxsize = None)
 def _load_monthly_command(command_system):
@@ -108,6 +117,7 @@ def _load_monthly_command(command_system):
         raise ValueError(f"Missing month branches: {missing_branches}")
     return monthly_periods
 
+
 # 根據月支及指定流派返回人元司令分日表
 def get_monthly_command_periods(month_branch, command_system = None):
     if month_branch not in constant.twelve_branches:
@@ -116,6 +126,7 @@ def get_monthly_command_periods(month_branch, command_system = None):
     periods = _load_monthly_command(command_system)[month_branch]
     return list(periods)
 
+
 # 根據司令分日表計算時間邊界
 def _calculate_command_boundaries(periods):
     boundaries = [0]
@@ -123,12 +134,14 @@ def _calculate_command_boundaries(periods):
         boundaries.append(boundaries[-1] + days)
     return boundaries
 
-# 根據指定月支及流派計算人元司令時間邊界; 採用左閉右開區間：[start, end); 以傳統30日模型為基準
+
+# 按傳統 30 日模型返回左閉右開的司令時間區間
 def get_command_boundaries(month_branch, command_system = None):
     periods = get_monthly_command_periods(month_branch, command_system)
     return _calculate_command_boundaries(periods)
 
-# 根據月支、月令進度及指定流派判定人元司令; 月令進度範圍：[0, 1); 司令時間區間採用左閉右開：[start, end)
+
+# 按月令進度 [0, 1) 查詢當前司令
 def get_monthly_command(month_branch, month_progress, command_system = None):
     if not 0 <= month_progress < 1:
         raise ValueError("Invalid month progress")
@@ -142,8 +155,9 @@ def get_monthly_command(month_branch, month_progress, command_system = None):
             return command
     raise ValueError("Invalid monthly command interval")
 
+
 # 計算各司令階段在整個月令中的時間比例
-# Key 為完整司令階段符號, 共同司令共享同一時間區間
+# 共同司令以完整符號為鍵，共用同一時間區間。
 def get_command_distribution(month_branch, command_system = None):
     periods = get_monthly_command_periods(month_branch, command_system)
     total_days = sum(days for _, days in periods)
@@ -154,6 +168,7 @@ def get_command_distribution(month_branch, command_system = None):
 thermal_states = ["寒", "涼", "中和", "溫", "熱"] # 寒暖狀態, 由寒至暖
 moisture_states = ["燥", "偏燥", "中和", "偏濕", "濕"] # 燥濕狀態, 由燥至濕
 
+
 # 根據月支返回寒暖狀態
 def monthly_thermal_state(month_branch):
     index = (constant.twelve_branches.index(month_branch) - 2) % 12
@@ -161,6 +176,7 @@ def monthly_thermal_state(month_branch):
     thermal_base = (1, 2, 3, 3, 4, 4)
     thermal_index = thermal_base[r] if q == 0 else 4 - thermal_base[r]
     return thermal_states[thermal_index]
+
 
 # 根據月支返回燥濕狀態
 def monthly_moisture_state(month_branch):
@@ -170,11 +186,13 @@ def monthly_moisture_state(month_branch):
     moisture_index = 2 + (-1)**q * (moisture_base[r] - 2)
     return moisture_states[moisture_index]
 
+
 # 根據天干返回基礎寒暖傾向, [中和,中和,熱,溫,中和,中和,涼,涼,寒,寒]
 def stem_thermal_state(stem):
     index = constant.ten_stems.index(stem)
     thermal_indices = [2, 2, 4, 3, 2, 2, 1, 1, 0, 0]
     return thermal_states[thermal_indices[index]]
+
 
 # 根據天干返回基礎燥濕傾向
 def stem_moisture_state(stem):
@@ -182,11 +200,13 @@ def stem_moisture_state(stem):
     moisture_indices = [2, 2, 0, 1, 1, 3, 2, 2, 4, 4]
     return moisture_states[moisture_indices[index]]
 
+
 # 根據地支返回基礎寒暖傾向
 def branch_thermal_state(branch):
     index = constant.twelve_branches.index(branch)
     branch_thermal_indices = (0, 0, 2, 2, 2, 4, 4, 3, 1, 1, 2, 0)
     return thermal_states[branch_thermal_indices[index]]
+
 
 # 根據地支返回基礎燥濕傾向
 def branch_moisture_state(branch):
@@ -194,22 +214,25 @@ def branch_moisture_state(branch):
     branch_moisture_indices = (4, 4, 2, 2, 4, 0, 0, 0, 2, 2, 0, 4)
     return moisture_states[branch_moisture_indices[index]]
 
+
 # 根據司令符號返回寒暖傾向列表
 def command_thermal_state(command):
     get_command_elements(command)
     return [stem_thermal_state(symbol) if symbol in constant.ten_stems else None for symbol in command]
+
 
 # 根據司令符號返回燥濕傾向列表
 def command_moisture_state(command):
     get_command_elements(command)
     return [stem_moisture_state(symbol) if symbol in constant.ten_stems else None for symbol in command]
 
+
 ########## /////----------調候----------///// ##########
 # 調候規則由 data/climate_regulation 提供, 默認體系由 registry.txt 指定
 # primary / secondary: 日干與月支對應的主要及輔助取用
 # preference: 調候天干的透干及藏干偏好
 # conditional: 特定條件下的取用調整規則
-# "-" 表示無取用, 返回 []; "?" 表示未確定, 返回 None
+# "-" 表示無取用，返回 []。 "?" 表示未確定，返回 None。
 # 多個天干表示候選取用, 不代表必須同時存在
 # 目前取用資料尚待原文校勘, 條件規則僅解析而不執行
 climate_sections = ("primary", "secondary", "preference", "conditional")
@@ -237,7 +260,7 @@ def get_climate_regulation_metadata(regulation_system = None):
 def _get_climate_regulation_file(regulation_system):
     return _get_rule_file(climate_regulation_path, regulation_system)
 
-# 讀取調候規則文件並劃分各 Section
+# 讀取調候規則文件並劃分各節
 def _read_climate_sections(file_path):
     sections = {}
     current_section = None
@@ -273,7 +296,7 @@ def _validate_climate_stems(stems):
     if len(stems) != len(set(stems)):
         raise ValueError(f"Duplicate climate stems: {stems}")
 
-# 解析調候矩陣單元; - 表示無取用, ? 表示未確定
+# 解析調候矩陣單元; - 表示無取用; ? 表示未確定
 def _parse_climate_cell(value):
     if value == "-":
         return ()
@@ -318,6 +341,7 @@ def _parse_climate_preferences(rows):
         preferences[key].append(preference)
     return {key: tuple(values) for key, values in preferences.items()}
 
+
 # 校驗調候條件及其參數
 def _validate_climate_condition(condition_type, condition_value):
     if condition_type not in climate_condition_types:
@@ -338,6 +362,7 @@ def _validate_climate_action(action_type, action_value):
     if action_type not in climate_action_types:
         raise ValueError(f"Invalid climate action type: {action_type}")
     _validate_climate_stems(action_value)
+
 
 # 解析特殊調候條件及對應操作
 def _parse_climate_conditional_rules(rows):

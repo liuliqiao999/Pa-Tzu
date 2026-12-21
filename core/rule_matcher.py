@@ -16,6 +16,7 @@ def logical_and(values):
         return False
     return None if has_unknown else True
 
+
 # 三值邏輯 OR
 def logical_or(values):
     has_true = False
@@ -30,6 +31,7 @@ def logical_or(values):
     if has_true:
         return True
     return None if has_unknown else False
+
 
 # 三值邏輯 NOT
 def logical_not(value):
@@ -56,6 +58,7 @@ comparison_operators = {
     "not_contains": lambda value, target: target not in value
 }
 
+
 ########## /////----------條件匹配----------///// ##########
 # 判斷單一條件是否成立
 def match_condition(value, comparison, target):
@@ -64,6 +67,7 @@ def match_condition(value, comparison, target):
     if value is None or target is None:
         return None
     return bool(comparison_operators[comparison](value, target))
+
 
 # 判斷多個條件的組合是否成立
 def match_conditions(conditions, logic = "and"):

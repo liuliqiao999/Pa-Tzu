@@ -1,0 +1,66 @@
+[follow_wealth]
+日主 weak
+日主 unable_to_stand
+財星 dominant
+食傷 support 財星
+
+[follow_wealth_true]
+日主 isolated
+日主 no_effective_support
+財星 dominant
+
+[follow_wealth_false]
+日主 unable_to_stand
+財星 dominant
+財星 control 印星
+官殺 control 比劫
+
+[follow_officer]
+日主 weak
+日主 unable_to_stand
+官殺 dominant
+財星 support 官殺
+
+[follow_officer_true]
+日主 isolated
+日主 no_effective_support
+官殺 dominant
+
+[follow_officer_false]
+日主 unable_to_stand
+官殺 dominant
+官殺 control 比劫
+財星 control 印星
+
+[follow_output]
+食傷 dominant
+食傷 monthly_command
+財星 present
+食傷 support 財星
+比劫 support 食傷
+
+[follow_output_exceptions]
+印星 control 食傷
+官殺 control 日主
+官殺 weaken 財星
+
+[follow_tendency]
+日主 weak
+日主 unable_to_stand
+食傷 財星 官殺 present
+印比 no_effective_support
+食傷 財星 官殺 dominant ?
+
+[follow_tendency_support]
+食傷 support 財星
+財星 support 官殺
+
+[true_following]
+日主 isolated
+日主 no_effective_support
+
+[false_following]
+日主 weak
+日主 unable_to_stand
+印比 present
+印比 no_effective_support

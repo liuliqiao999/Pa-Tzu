@@ -6,12 +6,11 @@ import structure_rules
 
 
 ########## /////----------格局候選分類----------///// ##########
-
 # 只按已知的十神對應組別，不由組別反推正偏
 _groups = {god: constant.ten_god_groups[i // 2] for i, god in enumerate(constant.ten_gods) if i >= 2}
 _group_names = tuple(constant.ten_god_groups[1:])
 
-
+# 區分具體十神及格局組別
 def ordinary_structure_candidate_type(candidate):
     if not isinstance(candidate, str):
         return None
@@ -21,7 +20,7 @@ def ordinary_structure_candidate_type(candidate):
         return "格局組別"
     return None
 
-
+# 返回普通格局候選所屬的十神組別
 def ordinary_structure_candidate_group(candidate):
     if candidate in _group_names:
         return candidate
@@ -29,21 +28,19 @@ def ordinary_structure_candidate_group(candidate):
 
 
 ########## /////----------普通格局候選整合----------///// ##########
-# 保留所有候選來源及規則依據; 不設定優先級或判斷成格
+# 保留所有候選來源及規則依據，不判斷成格
 def collect_ordinary_structure_candidates(four_pillars, command_results = None, structure_system = None):
     analysis = structure_rules.collect_structure_analysis(four_pillars, command_results, structure_system)
     features = analysis["格局基礎特徵"]
     selection = analysis["格局取用規則"]
     candidates = {}
+
     def add(candidate, source, evidence):
         kind = ordinary_structure_candidate_type(candidate)
         if kind is None:
             return
         if candidate not in candidates:
-            candidates[candidate] = {
-                "格局候選": candidate, "候選類型": kind,
-                "十神組別": ordinary_structure_candidate_group(candidate), "來源依據": []
-            }
+            candidates[candidate] = {"格局候選": candidate, "候選類型": kind, "十神組別": ordinary_structure_candidate_group(candidate), "來源依據": []}
         candidates[candidate]["來源依據"].append({"來源": source, "依據": evidence})
 
     main = features["月令本氣"]
@@ -90,7 +87,7 @@ _actions = {
     "雜氣月令取格": ("single_use", "joint_use")
 }
 
-
+# 逐項判斷文獻是否支持該候選來源
 def ordinary_structure_evidence_support(source, evidence):
     if source in ("格局變化候選", "條件式格局候選", "主格候選", "兼格候選"):
         return evidence["條件匹配"]
@@ -124,9 +121,7 @@ def evaluate_ordinary_structure_selection(analysis):
     results = {}
     for candidate, record in analysis["普通格局候選"].items():
         evidence_results = [_copy_evidence(item) for item in record["來源依據"]]
-        if mixed and mixed["雜氣規則適用"] is True and (
-            candidate in mixed.get("透干十神", ()) or candidate in mixed.get("合會十神組別", ())
-        ):
+        if mixed and mixed["雜氣規則適用"] is True and (candidate in mixed.get("透干十神", ()) or candidate in mixed.get("合會十神組別", ())):
             evidence_results.append({"來源": "雜氣月令取格", "依據": deepcopy(mixed)})
         # 變化可與直接取用指向同一候選，分開記錄，不能當作兩票
         direct, changes = [], []
@@ -151,17 +146,12 @@ def evaluate_ordinary_structure_selection(analysis):
         support = direct_support if direct else change_support
         if changes and direct:
             support = rule_matcher.logical_or((direct_support, change_support))
-        results[candidate] = {
-            **record, "來源依據": evidence_results,
-            "一般取格支持": direct_support,
-            "格局變化支持": change_support,
-            "存在支持規則": support
-        }
+        results[candidate] = {**record, "來源依據": evidence_results, "一般取格支持": direct_support, "格局變化支持": change_support, "存在支持規則": support}
     return {**analysis, "普通格局取用候選": results}
 
 
 ########## /////----------普通格局判定----------///// ##########
-# 提取文獻明確指定的主格及兼格; 保留未確定條件
+# 提取文獻指定的主格及兼格，保留未確定條件
 def ordinary_structure_coexisting(analysis):
     selection = analysis["格局取用規則"]
     results = []
@@ -201,6 +191,7 @@ def ordinary_structure_changes(analysis):
             })
     return results
 
+
 # 未支援的例外僅比對日干月支，不解讀其餘文獻文字
 def _pending_rules(analysis):
     selection = analysis["格局取用規則"]
@@ -215,8 +206,7 @@ def _pending_rules(analysis):
         month = features["月支"]
         group = rules.branch_three_combine_group_element(month)
         branches = features["全局格局候選"]["全局藏干分析"].values()
-        related = {r["地支"] for r in branches if r["地支"] != month
-                   and rules.branch_three_combine_group_element(r["地支"]) == group}
+        related = {r["地支"] for r in branches if r["地支"] != month and rules.branch_three_combine_group_element(r["地支"]) == group}
         if not related:
             del pending["combination"]
         else:
@@ -258,8 +248,13 @@ def collect_ordinary_structure_decisions(analysis):
     changes = ordinary_structure_changes(analysis)
     special = []
     for name, record in selection["月令特殊格局取用"].items():
-        special.append({"來源": "月令特殊格局", "格局候選": name, "條件匹配": record["格局候選"],
-                        "格局取用規則": record["格局取用規則"].copy(), "格局分類規則": record["格局分類規則"].copy()})
+        special.append({
+            "來源": "月令特殊格局",
+            "格局候選": name,
+            "條件匹配": record["格局候選"],
+            "格局取用規則": record["格局取用規則"].copy(),
+            "格局分類規則": record["格局分類規則"].copy()
+        })
     for record in changes:
         if record["格局候選"] is not None and record["候選類型"] is None:
             special.append(record.copy())
@@ -270,19 +265,24 @@ def collect_ordinary_structure_decisions(analysis):
             if name is not None and record[role + "類型"] is None:
                 special.append({**record, "來源": role + "候選", "格局候選": name})
     return {
-        "客觀候選": objective, "規則缺失候選": missing,
-        "文獻支持候選": supported, "文獻不支持候選": unsupported, "文獻未確定候選": unresolved,
-        "變化取格候選": transformed, "主格兼格判定依據": pairs,
+        "客觀候選": objective,
+        "規則缺失候選": missing,
+        "文獻支持候選": supported,
+        "文獻不支持候選": unsupported,
+        "文獻未確定候選": unresolved,
+        "變化取格候選": transformed,
+        "主格兼格判定依據": pairs,
         "格局變化判定依據": [r for r in changes if r["來源"] == "格局變化候選"],
         "條件式格局判定依據": [r for r in changes if r["來源"] == "條件式格局候選"],
-        "雜氣兼用候選": joint, "特殊格局待判定": special,
+        "雜氣兼用候選": joint,
+        "特殊格局待判定": special,
         "可能適用的未支援規則": _pending_rules(analysis),
         "月令基本取格判定": {key: {**rule, "規則支持": None} for key, rule in selection["月令基本取格"].items()}
     }
 
 
 ########## /////----------普通格局衝突處理----------///// ##########
-# 判斷兩個普通格局候選是否兼容; 不將同組別的正偏格局視為相同格局
+# 判斷普通格局候選是否兼容，同組別仍區分正偏
 def ordinary_structure_compatible(first, second):
     first_type = ordinary_structure_candidate_type(first)
     second_type = ordinary_structure_candidate_type(second)
@@ -296,7 +296,7 @@ def ordinary_structure_compatible(first, second):
 
 # 識別普通格局候選之間的衝突及兼容關係
 def ordinary_structure_conflicts(candidates):
-    candidates = sorted(set(candidates), key=str)
+    candidates = sorted(set(candidates), key = str)
     compatible = []
     conflicting = []
     unresolved = []
@@ -329,8 +329,7 @@ def resolve_ordinary_structure(analysis):
     if special is None:
         special = [r for r in changes if r["格局候選"] is not None and r["候選類型"] is None]
     joint = sorted(set(decisions.get("雜氣兼用候選", ())))
-    pairs = {(r["主格候選"], r["兼格候選"]) for r in coexisting
-             if r["條件匹配"] is True and r["主格類型"] and r["兼格類型"]}
+    pairs = {(r["主格候選"], r["兼格候選"]) for r in coexisting if r["條件匹配"] is True and r["主格類型"] and r["兼格類型"]}
     pending = any(r["條件匹配"] is not True or r["格局候選"] is None for r in changes)
     pending_pair = any(r["條件匹配"] is not True or not r["主格類型"] or not r["兼格類型"] for r in coexisting)
     conflicts = ordinary_structure_conflicts(supported)
@@ -340,8 +339,7 @@ def resolve_ordinary_structure(analysis):
         def distinct_roles(a, b):
             if a in _groups and b in _groups and _groups[a] == _groups[b]:
                 return a in targets and b in targets
-            return any(x != y and ordinary_structure_compatible(a, x) and ordinary_structure_compatible(b, y)
-                       for x in targets for y in targets)
+            return any(x != y and ordinary_structure_compatible(a, x) and ordinary_structure_compatible(b, y) for x in targets for y in targets)
         conflicts["衝突候選"] = [(a, b) for a, b in conflicts["衝突候選"] if not distinct_roles(a, b)]
     primary = None
     secondary = []
@@ -356,12 +354,9 @@ def resolve_ordinary_structure(analysis):
         reason = "存在多組不同的主兼格配對"
     elif conflicts["衝突候選"]:
         status = "候選衝突"
-        reason = ("格局變化與其他取格方向衝突，文獻未定優先次序"
-                  if any(c in decisions.get("變化取格候選", ()) for pair in conflicts["衝突候選"] for c in pair)
-                  else "存在多個不兼容的支持候選")
+        reason = ("格局變化與其他取格方向衝突，文獻未定優先次序" if any(c in decisions.get("變化取格候選", ()) for pair in conflicts["衝突候選"] for c in pair) else "存在多個不兼容的支持候選")
     elif pairs or joint:
-        additional = [c for c in supported + unresolved
-                      if not any(ordinary_structure_compatible(c, t) is True for t in targets)]
+        additional = [c for c in supported + unresolved if not any(ordinary_structure_compatible(c, t) is True for t in targets)]
         if additional or any(ordinary_structure_candidate_type(c) is None for c in joint):
             reason = "另有尚待釐清的取格方向"
         elif pairs:
@@ -379,14 +374,19 @@ def resolve_ordinary_structure(analysis):
         else:
             primary = target
             status = "已判定" if target in _groups else "組別已判定"
-            reason = ("格局變化與其他取格依據相容" if decisions.get("變化取格候選")
-                      else "存在唯一兼容的文獻支持方向")
+            reason = ("格局變化與其他取格依據相容" if decisions.get("變化取格候選") else "存在唯一兼容的文獻支持方向")
     else:
         reason = "尚無明確支持的普通格局候選"
     return {
-        "主格": primary, "兼格": secondary, "判定狀態": status, "判定依據": reason,
-        "候選關係": conflicts, "文獻支持候選": supported, "文獻未確定候選": unresolved,
-        "特殊格局待判定": deepcopy(special), "雜氣兼用候選": joint.copy(),
+        "主格": primary,
+        "兼格": secondary,
+        "判定狀態": status,
+        "判定依據": reason,
+        "候選關係": conflicts,
+        "文獻支持候選": supported,
+        "文獻未確定候選": unresolved,
+        "特殊格局待判定": deepcopy(special),
+        "雜氣兼用候選": joint.copy(),
         "可能適用的未支援規則": decisions.get("可能適用的未支援規則", {}).copy()
     }
 

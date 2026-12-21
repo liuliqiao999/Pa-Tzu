@@ -1,0 +1,29 @@
+[follow_wealth]
+日主 weak
+日主 unable_to_stand
+日主 rootless
+財星 dominant
+
+[follow_officer]
+日主 weak
+日主 unable_to_stand
+七殺 dominant
+七殺 pure
+比肩 absent
+印星 absent
+財星 support 七殺
+
+[follow_officer_exceptions]
+甲 excluded
+
+[follow_output]
+?
+
+[follow_tendency]
+?
+
+[true_following]
+?
+
+[false_following]
+?

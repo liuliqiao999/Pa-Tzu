@@ -1,0 +1,29 @@
+[follow_wealth]
+日主 unable_to_stand
+財星 dominant
+財星 pure
+
+[follow_wealth_exceptions]
+印星 visible
+官殺 present
+
+[follow_officer]
+日主 rootless
+七殺 dominant
+七殺 pure
+
+[follow_officer_exceptions]
+食傷 present
+印星 present
+
+[follow_output]
+?
+
+[follow_tendency]
+?
+
+[true_following]
+?
+
+[false_following]
+?
