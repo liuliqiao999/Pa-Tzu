@@ -20,10 +20,8 @@ climate_regulation_path = seasonal_data_path / "climate_regulation"
 
 ########## /////----------人元司令----------///// ##########
 # 人元司令規則由 data/monthly_command 提供, 默認體系由 registry.txt 指定
-# 每月以傳統 30 日為基準，逐段記錄司令符號及持續日數。
-# 排列順序為交節後的時間先後, 而非藏干力量順序
-# 多個天干共同司令時, 不額外拆分其持續日數
-# 艮、坤並非十天干, 因此不指定具體天干及陰陽
+# 每月以傳統 30 日為基準, 逐段記錄司令符號及持續日數; 排列順序為交節後的時間先後, 而非藏干力量順序
+# 多個天干共同司令時, 不額外拆分其持續日數; 艮、坤並非十天干, 因此不指定具體天干及陰陽
 command_special_elements = {"艮": "土", "坤": "土"}
 
 
@@ -156,8 +154,7 @@ def get_monthly_command(month_branch, month_progress, command_system = None):
     raise ValueError("Invalid monthly command interval")
 
 
-# 計算各司令階段在整個月令中的時間比例
-# 共同司令以完整符號為鍵，共用同一時間區間。
+# 計算各司令階段在整個月令中的時間比例; 共同司令以完整符號為key, 共用同一時間區間
 def get_command_distribution(month_branch, command_system = None):
     periods = get_monthly_command_periods(month_branch, command_system)
     total_days = sum(days for _, days in periods)
@@ -232,7 +229,7 @@ def command_moisture_state(command):
 # primary / secondary: 日干與月支對應的主要及輔助取用
 # preference: 調候天干的透干及藏干偏好
 # conditional: 特定條件下的取用調整規則
-# "-" 表示無取用，返回 []。 "?" 表示未確定，返回 None。
+# "-" 表示無取用, 返回 [];  "?" 表示未確定, 返回 None
 # 多個天干表示候選取用, 不代表必須同時存在
 # 目前取用資料尚待原文校勘, 條件規則僅解析而不執行
 climate_sections = ("primary", "secondary", "preference", "conditional")
@@ -341,7 +338,6 @@ def _parse_climate_preferences(rows):
         preferences[key].append(preference)
     return {key: tuple(values) for key, values in preferences.items()}
 
-
 # 校驗調候條件及其參數
 def _validate_climate_condition(condition_type, condition_value):
     if condition_type not in climate_condition_types:
@@ -362,7 +358,6 @@ def _validate_climate_action(action_type, action_value):
     if action_type not in climate_action_types:
         raise ValueError(f"Invalid climate action type: {action_type}")
     _validate_climate_stems(action_value)
-
 
 # 解析特殊調候條件及對應操作
 def _parse_climate_conditional_rules(rows):

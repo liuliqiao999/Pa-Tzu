@@ -50,7 +50,7 @@ def analyse_hidden_elements(four_pillars):
     return counts
 
 ########## /////----------通根分析----------///// ##########
-# 通根 ： 某個天干的五行，在四個地支的藏干裡出現過同五行
+# 通根: 某個天干的五行, 在四個地支的藏干裡出現過同五行
 # 判斷單一天干是否在四柱地支中通根
 def stem_has_root(stem, four_pillars):
     stem_element = constant.stems_elements(stem)
@@ -62,7 +62,7 @@ def stem_has_root(stem, four_pillars):
                 return True
     return False
 
-# 分別判斷年干、月干、日干、時干是否通根
+# 分別判斷年干, 月干, 日干, 時干是否通根
 def analyse_roots(four_pillars):
     roots = []
     for pillar in four_pillars.values():
@@ -206,7 +206,7 @@ def support_score(four_pillars):
 
 ########## /////---------- 日主強弱基礎資料 ----------///// ##########
 #八字命理中沒有一個「絕對數值」的量化公式
-#decision tree，判斷強弱
+#decision tree, 判斷強弱
 def day_master_strength(four_pillars):
     season = season_score(four_pillars)
     root = root_score(four_pillars)
@@ -217,22 +217,22 @@ def day_master_strength(four_pillars):
     # 極弱
     if season <= 0.25 and root <= 0.15 and support <= 0.4:
         return constant.strength[0]
-    # 失令且無根，即使天干有生扶，仍然偏弱
+    # 失令且無根, 即使天干有生扶, 仍然偏弱
     if season <= 0.25 and root <= 0.15:
         return constant.strength[1]
-    # 得令，但完全無根且生扶不足
+    # 得令, 但完全無根且生扶不足
     if season >= 0.8 and root < 0.15 and support < 0.4:
         return constant.strength[1]
-    # 得令，且有根或有天干生扶
+    # 得令, 且有根或有天干生扶
     if season >= 0.8 and (root >= 0.35 or support >= 0.6):
         return constant.strength[3]
-    # 失令，但根與天干都很強
+    # 失令, 但根與天干都很強
     if season <= 0.5 and root >= 0.65 and support >= 0.65:
         return constant.strength[3]
     # 根與天干都很強
     if root >= 0.65 and support >= 0.65:
         return constant.strength[3]
-    # 失令、根弱、生扶弱
+    # 失令, 根弱, 生扶弱
     if season <= 0.5 and root < 0.35 and support < 0.5:
         return constant.strength[1]
     return constant.strength[2]
@@ -269,9 +269,7 @@ def relation_counts(four_pillars):
 
 ########## 從格力量統計 ##########
 # 統計其餘天干及四個地支藏干與日主的五行關係。
-# 天干每個計 3 分。
-# 地支藏干：本氣 -> 3 中氣 -> 2 餘氣 -> 1
-# 日干本身不計入
+# 天干每個計 3 分; 地支藏干：本氣 -> 3 中氣 -> 2 餘氣 -> 1; 日干本身不計入
 def relation_strength(four_pillars):
     strengths = [0, 0, 0, 0, 0] # 返回順序：[剋我, 生我, 同我, 我生, 我剋]
     day_element = constant.stems_elements(four_pillars["day"][0]) #日干
@@ -317,7 +315,7 @@ def weak_following_type(four_pillars):
 
 
 ########## 從強 / 專旺初步判斷 ##########
-# 日主極強，且整體明面干支以生扶日主為主，
+# 日主極強, 且整體明面干支以生扶日主為主
 # 視為具備從強或專旺的初步條件
 def strong_following_structure(four_pillars):
     return (day_master_strength(four_pillars) == constant.strength[4] and has_overall_support(four_pillars))
@@ -359,8 +357,8 @@ def special_structure(four_pillars):
 
 
 ########## 喜忌判斷 ##########
-#普通身強  -> 喜洩、耗、剋 （偏強，極強）
-#普通身弱  -> 喜生、扶。   （偏弱，極弱）
+#普通身強  -> 喜洩, 耗, 剋 （偏強，極強）
+#普通身弱  -> 喜生, 扶    （偏弱，極弱）
 #從弱     -> 喜順從其主勢
 #從強/專旺 -> 喜生扶、忌逆勢
 #中和     -> 先不強行給單一喜忌
@@ -407,7 +405,6 @@ def special_favourable_relations(four_pillars):
 def favourable_relations(four_pillars):
     if special_structure(four_pillars) is None:
         return normal_favourable_relations(four_pillars)
-
     return special_favourable_relations(four_pillars)
 
 
@@ -431,7 +428,7 @@ def favourable_elements(four_pillars):
     return elements
 
 ## 忌
-## 除了中和，喜忌完全互補
+## 除了中和, 喜忌完全互補
 def unfavourable_relations(four_pillars):
     favours = favourable_relations(four_pillars)
     if favours is None:

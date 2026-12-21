@@ -62,11 +62,7 @@ def collect_ordinary_structure_candidates(four_pillars, command_results = None, 
     command = features["人元司令格局候選"]
     if command is not None:
         for index, candidate in enumerate(command["司令格局候選"]):
-            add(candidate, "人元司令", {
-                "司令序號": index,
-                "透干": command_results["司令透干"][index],
-                "透月干": command_results["司令透月干"][index]
-            })
+            add(candidate, "人元司令", {"司令序號": index, "透干": command_results["司令透干"][index], "透月干": command_results["司令透月干"][index]})
     for source in ("格局變化候選", "條件式格局候選"):
         for record in selection[source]:
             if record["條件匹配"] is not False:
@@ -80,12 +76,7 @@ def collect_ordinary_structure_candidates(four_pillars, command_results = None, 
 
 ########## /////----------普通格局取用規則----------///// ##########
 # 規則動作保留原值，支持與否只描述該來源能否取用
-_actions = {
-    "月令透干": ("use_visible",),
-    "月令三合": ("use_combined",),
-    "月令三會": ("use_combined",),
-    "雜氣月令取格": ("single_use", "joint_use")
-}
+_actions = {"月令透干": ("use_visible",), "月令三合": ("use_combined",), "月令三會": ("use_combined",), "雜氣月令取格": ("single_use", "joint_use")}
 
 # 逐項判斷文獻是否支持該候選來源
 def ordinary_structure_evidence_support(source, evidence):
@@ -210,8 +201,7 @@ def _pending_rules(analysis):
         if not related:
             del pending["combination"]
         else:
-            kinds = {"half_combine" if rules.branch_half_combine_relation(month, b)
-                     else "arched_combine" for b in related}
+            kinds = {"half_combine" if rules.branch_half_combine_relation(month, b) else "arched_combine" for b in related}
             rows = tuple(row for row in pending.pop("combination") if row[1][0] in kinds)
             if rows:
                 pending["combination"] = rows

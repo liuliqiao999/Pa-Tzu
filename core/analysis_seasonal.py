@@ -42,8 +42,7 @@ def analyse_command_support(day_stem, command):
     relations = [rules.element_relation(day_element, element) for element in elements]
     return {"司令五行關係": relations, "司令五行作用": [constant.five_element_actions[r + 2] for r in relations], "司令生扶": [r in (-1, 0) for r in relations]}
 
-# 分析司令天干在原局中的出現位置及透干情況
-# 艮, 坤沒有對應的具體天干, 因此返回 None
+# 分析司令天干在原局中的出現位置及透干情況; 艮, 坤沒有對應的具體天干, 因此返回 None
 def analyse_command_visibility(four_pillars, command):
     seasonal_rules.get_command_elements(command)
     positions = []
