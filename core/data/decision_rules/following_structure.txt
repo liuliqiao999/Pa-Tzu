@@ -1,0 +1,67 @@
+[weak]
+極弱 True
+偏弱 True
+中和 False
+偏強 False
+極強 False
+
+[monthly_command]
+True True True
+True False ?
+True ? ?
+False True ?
+False False False
+False ? ?
+
+[dominant]
+mode group
+internal_scope 食傷 財星 官殺
+global_proportion >= 0.40
+internal_proportion >= 0.60
+dominance_margin >= 0.15
+within_group_proportion >= 0.60
+monthly_main_qi True
+human_command True
+visible True
+rooted True
+combined True
+
+[pure]
+competing_presence False
+effective_interference False
+
+[combined]
+combination_present True
+target_element_match True
+effective_transformation True
+
+[support]
+source_present True
+generating_relation True
+effective_action True
+
+[control]
+source_present True
+controlling_relation True
+effective_action True
+
+[weaken]
+source_present True
+weakening_relation True
+effective_action True
+
+[uncontrolled]
+effective_control False
+
+[isolated]
+rooted False
+effective_support False
+
+[no_effective_support]
+effective_resource False
+effective_companion False
+
+[unable_to_stand]
+weak True
+rooted False
+effective_support False

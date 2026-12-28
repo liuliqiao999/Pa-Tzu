@@ -9,6 +9,7 @@ from rule_loader import (
     get_rule_metadata as _get_rule_metadata,
     get_rule_file as _get_rule_file,
     read_rule_lines as _read_rule_lines,
+    iter_section_rows as _iter_section_rows,
 )
 
 ########## /////----------規則資料讀取----------///// ##########
@@ -21,7 +22,7 @@ climate_regulation_path = seasonal_data_path / "climate_regulation"
 ########## /////----------人元司令----------///// ##########
 # 人元司令規則由 data/monthly_command 提供, 默認體系由 registry.txt 指定
 # 每月以傳統 30 日為基準, 逐段記錄司令符號及持續日數; 排列順序為交節後的時間先後, 而非藏干力量順序
-# 多個天干共同司令時, 不額外拆分其持續日數; 艮、坤並非十天干, 因此不指定具體天干及陰陽
+# 多個天干共同司令時, 不額外拆分其持續日數; 艮, 坤並非十天干, 因此不指定具體天干及陰陽
 command_special_elements = {"艮": "土", "坤": "土"}
 
 
@@ -94,7 +95,7 @@ def _parse_command_periods(values):
     return tuple(periods)
 
 
-# 讀取、解析及緩存指定人元司令規則體系
+# 讀取, 解析及緩存指定人元司令規則體系
 @lru_cache(maxsize = None)
 def _load_monthly_command(command_system):
     file_path = _get_rule_file(monthly_command_path, command_system)
@@ -260,19 +261,11 @@ def _get_climate_regulation_file(regulation_system):
 # 讀取調候規則文件並劃分各節
 def _read_climate_sections(file_path):
     sections = {}
-    current_section = None
-    for line_number, line in _read_rule_lines(file_path):
-        if line.startswith("[") and line.endswith("]"):
-            current_section = line[1:-1].strip()
-            if current_section not in climate_sections:
-                raise ValueError(f"Invalid climate section at line {line_number}")
-            if current_section in sections:
-                raise ValueError(f"Duplicate climate section at line {line_number}")
-            sections[current_section] = []
-            continue
-        if current_section is None:
-            raise ValueError(f"Missing climate section at line {line_number}")
-        sections[current_section].append(line.split())
+    for _, section, _, fields in _iter_section_rows(file_path, climate_sections, "climate"):
+        if fields is None:
+            sections[section] = []
+        else:
+            sections[section].append(fields)
     for section in climate_sections:
         if section not in sections:
             raise ValueError(f"Missing climate section: {section}")
@@ -379,7 +372,7 @@ def _parse_climate_conditional_rules(rows):
     return {key: tuple(values) for key, values in conditional_rules.items()}
 
 
-# 讀取、解析及緩存指定調候規則體系
+# 讀取, 解析及緩存指定調候規則體系
 @lru_cache(maxsize = None)
 def _load_climate_regulation(regulation_system):
     file_path = _get_climate_regulation_file(regulation_system)

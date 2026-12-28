@@ -1,13 +1,14 @@
 from copy import deepcopy
+from itertools import combinations
 import rules
 import rule_matcher
 import constant
 import structure_rules
-
+from structure_rules import _copy_evidence
 
 ########## /////----------格局候選分類----------///// ##########
-# 只按已知的十神對應組別，不由組別反推正偏
-_groups = {god: constant.ten_god_groups[i // 2] for i, god in enumerate(constant.ten_gods) if i >= 2}
+# 只按已知的十神對應組別, 不由組別反推正偏
+_groups = {god: group for god, group in structure_rules._god_groups.items() if structure_rules.is_ordinary_structure(god)}
 _group_names = tuple(constant.ten_god_groups[1:])
 
 # 區分具體十神及格局組別
@@ -28,7 +29,7 @@ def ordinary_structure_candidate_group(candidate):
 
 
 ########## /////----------普通格局候選整合----------///// ##########
-# 保留所有候選來源及規則依據，不判斷成格
+# 保留所有候選來源及規則依據, 不判斷成格
 def collect_ordinary_structure_candidates(four_pillars, command_results = None, structure_system = None):
     analysis = structure_rules.collect_structure_analysis(four_pillars, command_results, structure_system)
     features = analysis["格局基礎特徵"]
@@ -58,7 +59,7 @@ def collect_ordinary_structure_candidates(four_pillars, command_results = None, 
         })
     for relation, records in selection["月令地支合會取格"].items():
         for record in records:
-            add(record["十神組別"], relation, deepcopy(record))
+            add(record["十神組別"], relation, _copy_evidence(record))
     command = features["人元司令格局候選"]
     if command is not None:
         for index, candidate in enumerate(command["司令格局候選"]):
@@ -75,7 +76,7 @@ def collect_ordinary_structure_candidates(four_pillars, command_results = None, 
 
 
 ########## /////----------普通格局取用規則----------///// ##########
-# 規則動作保留原值，支持與否只描述該來源能否取用
+# 規則動作保留原值, 支持與否只描述該來源能否取用
 _actions = {"月令透干": ("use_visible",), "月令三合": ("use_combined",), "月令三會": ("use_combined",), "雜氣月令取格": ("single_use", "joint_use")}
 
 # 逐項判斷文獻是否支持該候選來源
@@ -93,28 +94,15 @@ def ordinary_structure_evidence_support(source, evidence):
     return False if result in ("retain", "-") else None
 
 
-# 複製各階段獨立使用的證據，條件與規則原文均為不可變元組
-def _copy_evidence(item):
-    source = item["來源"]
-    evidence = item["依據"].copy()
-    if source == "月令透干":
-        evidence["柱位"] = evidence["柱位"].copy()
-        evidence["取格規則"] = evidence["取格規則"].copy()
-    elif source in ("月令三合", "月令三會"):
-        evidence["柱位"] = evidence["柱位"].copy()
-        evidence["地支"] = evidence["地支"].copy()
-    return {**item, "依據": evidence}
-
-
-# 本氣及司令只提供客觀候選，不參與文獻支持的三值運算
+# 本氣及司令只提供客觀候選, 不參與文獻支持的三值運算
 def evaluate_ordinary_structure_selection(analysis):
     mixed = analysis["格局取用規則"]["雜氣月令取格"]
     results = {}
     for candidate, record in analysis["普通格局候選"].items():
-        evidence_results = [_copy_evidence(item) for item in record["來源依據"]]
+        evidence_results = _copy_evidence(record["來源依據"])
         if mixed and mixed["雜氣規則適用"] is True and (candidate in mixed.get("透干十神", ()) or candidate in mixed.get("合會十神組別", ())):
-            evidence_results.append({"來源": "雜氣月令取格", "依據": deepcopy(mixed)})
-        # 變化可與直接取用指向同一候選，分開記錄，不能當作兩票
+            evidence_results.append({"來源": "雜氣月令取格", "依據": _copy_evidence(mixed)})
+        # 變化可與直接取用指向同一候選, 分開記錄, 不能當作兩票
         direct, changes = [], []
         for item in evidence_results:
             source, evidence = item["來源"], item["依據"]
@@ -124,7 +112,7 @@ def evaluate_ordinary_structure_selection(analysis):
                 category = "客觀候選"
             else:
                 rule = evidence["取格規則"] if source == "月令透干" else evidence
-                # 缺失仍是文獻來源，以 None 參與三值運算
+                # 缺失仍是文獻來源, 以 None 參與三值運算
                 states = changes if source == "格局變化候選" else direct
                 states.append(support)
                 if rule.get("規則存在") is False:
@@ -134,15 +122,16 @@ def evaluate_ordinary_structure_selection(analysis):
             item["來源類型"] = category
         direct_support = rule_matcher.logical_or(direct) if direct else None
         change_support = rule_matcher.logical_or(changes) if changes else None
-        support = direct_support if direct else change_support
-        if changes and direct:
+        if direct and changes:
             support = rule_matcher.logical_or((direct_support, change_support))
+        else:
+            support = direct_support if direct else change_support
         results[candidate] = {**record, "來源依據": evidence_results, "一般取格支持": direct_support, "格局變化支持": change_support, "存在支持規則": support}
     return {**analysis, "普通格局取用候選": results}
 
 
 ########## /////----------普通格局判定----------///// ##########
-# 提取文獻指定的主格及兼格，保留未確定條件
+# 提取文獻指定的主格及兼格, 保留未確定條件
 def ordinary_structure_coexisting(analysis):
     selection = analysis["格局取用規則"]
     results = []
@@ -183,7 +172,7 @@ def ordinary_structure_changes(analysis):
     return results
 
 
-# 未支援的例外僅比對日干月支，不解讀其餘文獻文字
+# 未支援的例外僅比對日干月支, 不解讀其餘文獻文字
 def _pending_rules(analysis):
     selection = analysis["格局取用規則"]
     features = analysis["格局基礎特徵"]
@@ -192,7 +181,7 @@ def _pending_rules(analysis):
     exceptions = tuple(row for row in pending.pop("exceptions", ()) if row[1][:2] == key)
     if exceptions:
         pending["exceptions"] = exceptions
-    # 只縮小到與月支同一三合組的異支，不推斷半合或拱合可以取格
+    # 只縮小到與月支同一三合組的異支, 不推斷半合或拱合可以取格
     if "combination" in pending:
         month = features["月支"]
         group = rules.branch_three_combine_group_element(month)
@@ -208,7 +197,7 @@ def _pending_rules(analysis):
     return pending
 
 
-# 保留主兼、變化、條件及雜氣兼用的獨立依據
+# 保留主兼, 變化, 條件及雜氣兼用的獨立依據
 def collect_ordinary_structure_decisions(analysis):
     candidates = analysis["普通格局取用候選"]
     selection = analysis["格局取用規則"]
@@ -220,8 +209,7 @@ def collect_ordinary_structure_decisions(analysis):
         if "客觀候選" in categories:
             objective.append(candidate)
         if "規則缺失" in categories:
-            # 即使另有明確支持，仍保留缺失來源供查核
-            missing.append(candidate)
+            missing.append(candidate) # 即使另有明確支持, 仍保留缺失來源供查核
         support = record["存在支持規則"]
         if support is True:
             supported.append(candidate)
@@ -272,7 +260,7 @@ def collect_ordinary_structure_decisions(analysis):
 
 
 ########## /////----------普通格局衝突處理----------///// ##########
-# 判斷普通格局候選是否兼容，同組別仍區分正偏
+# 判斷普通格局候選是否兼容, 同組別仍區分正偏
 def ordinary_structure_compatible(first, second):
     first_type = ordinary_structure_candidate_type(first)
     second_type = ordinary_structure_candidate_type(second)
@@ -287,23 +275,13 @@ def ordinary_structure_compatible(first, second):
 # 識別普通格局候選之間的衝突及兼容關係
 def ordinary_structure_conflicts(candidates):
     candidates = sorted(set(candidates), key = str)
-    compatible = []
-    conflicting = []
-    unresolved = []
-    for index, first in enumerate(candidates):
-        for second in candidates[index + 1:]:
-            relation = ordinary_structure_compatible(first, second)
-            pair = (first, second)
-            if relation is True:
-                compatible.append(pair)
-            elif relation is False:
-                conflicting.append(pair)
-            else:
-                unresolved.append(pair)
-    return {"兼容候選": compatible, "衝突候選": conflicting, "未確定關係": unresolved}
+    pairs = {True: [], False: [], None: []}
+    for first, second in combinations(candidates, 2):
+        pairs[ordinary_structure_compatible(first, second)].append((first, second))
+    return {"兼容候選": pairs[True], "衝突候選": pairs[False], "未確定關係": pairs[None]}
 
 ########## /////----------普通格局綜合判定----------///// ##########
-# 組別與多個正偏候選均可相容，仍需逐對檢查，不能以組別消除正偏衝突
+# 組別與多個正偏候選均可相容, 仍需逐對檢查, 不能以組別消除正偏衝突
 def resolve_ordinary_structure(analysis):
     decisions = analysis["普通格局判定依據"]
     supported = sorted(set(decisions["文獻支持候選"]))
@@ -323,13 +301,15 @@ def resolve_ordinary_structure(analysis):
     pending = any(r["條件匹配"] is not True or r["格局候選"] is None for r in changes)
     pending_pair = any(r["條件匹配"] is not True or not r["主格類型"] or not r["兼格類型"] for r in coexisting)
     conflicts = ordinary_structure_conflicts(supported)
-    # 只有文獻明定的不同取用方向才可並存，不能藉組別掩蓋正偏衝突
+    # 只有文獻明定的不同取用方向才可並存, 不能藉組別掩蓋正偏衝突
     targets = next(iter(pairs)) if len(pairs) == 1 else joint
     if targets:
+
         def distinct_roles(a, b):
             if a in _groups and b in _groups and _groups[a] == _groups[b]:
                 return a in targets and b in targets
             return any(x != y and ordinary_structure_compatible(a, x) and ordinary_structure_compatible(b, y) for x in targets for y in targets)
+
         conflicts["衝突候選"] = [(a, b) for a, b in conflicts["衝突候選"] if not distinct_roles(a, b)]
     primary = None
     secondary = []
@@ -344,7 +324,7 @@ def resolve_ordinary_structure(analysis):
         reason = "存在多組不同的主兼格配對"
     elif conflicts["衝突候選"]:
         status = "候選衝突"
-        reason = ("格局變化與其他取格方向衝突，文獻未定優先次序" if any(c in decisions.get("變化取格候選", ()) for pair in conflicts["衝突候選"] for c in pair) else "存在多個不兼容的支持候選")
+        reason = ("格局變化與其他取格方向衝突, 文獻未定優先次序" if any(c in decisions.get("變化取格候選", ()) for pair in conflicts["衝突候選"] for c in pair) else "存在多個不兼容的支持候選")
     elif pairs or joint:
         additional = [c for c in supported + unresolved if not any(ordinary_structure_compatible(c, t) is True for t in targets)]
         if additional or any(ordinary_structure_candidate_type(c) is None for c in joint):
@@ -356,7 +336,7 @@ def resolve_ordinary_structure(analysis):
             reason = "文獻明確指定主格及兼格"
         else:
             status = "雜氣兼用"
-            reason = "文獻指定兼用，未指定主從"
+            reason = "文獻指定兼用, 未指定主從"
     elif supported:
         target = next((c for c in supported if c in _groups), supported[0])
         if any(ordinary_structure_compatible(c, target) is not True for c in unresolved):
@@ -375,8 +355,8 @@ def resolve_ordinary_structure(analysis):
         "候選關係": conflicts,
         "文獻支持候選": supported,
         "文獻未確定候選": unresolved,
-        "特殊格局待判定": deepcopy(special),
-        "雜氣兼用候選": joint.copy(),
+        "特殊格局待判定": _copy_evidence(special),
+        "雜氣兼用候選": joint,
         "可能適用的未支援規則": decisions.get("可能適用的未支援規則", {}).copy()
     }
 
@@ -388,3 +368,579 @@ def analyse_ordinary_structure(four_pillars, command_results = None, structure_s
     analysis["普通格局判定依據"] = collect_ordinary_structure_decisions(analysis)
     analysis["普通格局判定"] = resolve_ordinary_structure(analysis)
     return analysis
+
+########## /////----------從格候選整合----------///// ##########
+# 各格只列專屬文獻, 共用真從及假從規則保留於從格文獻規則
+_following_candidates = (
+    ("從財", "財星", (("follow_wealth", "基本條件"), ("follow_wealth_true", "真從條件"), ("follow_wealth_false", "假從條件"), ("follow_wealth_exceptions", "例外條件"))),
+    ("從官殺", "官殺", (("follow_officer", "基本條件"), ("follow_officer_true", "真從條件"), ("follow_officer_false", "假從條件"), ("follow_officer_exceptions", "例外條件"))),
+    ("從兒", "食傷", (("follow_output", "基本條件"), ("follow_output_exceptions", "例外條件"))),
+    ("從勢", None, (("follow_tendency", "基本條件"), ("follow_tendency_support", "輔助條件")))
+)
+
+
+# 逐節保留完整匹配依據, 不合併條件或排除候選
+def collect_following_structure_candidates(four_pillars, structure_system = None, birth_datetime = None, command_system = None):
+    features = structure_rules.collect_following_structure_features(four_pillars, birth_datetime, command_system)
+    matches = structure_rules.match_following_structure_rules(four_pillars, structure_system, _features = features)
+    sections = matches["規則分類"]
+    candidates = {}
+    for name, group, sources in _following_candidates:
+        candidates[name] = {
+            "格局候選": name,
+            "候選類型": "從弱格局",
+            "十神組別": group,
+            "來源依據": [{"來源": section, "用途": purpose, "依據": _copy_evidence(sections[section])} for section, purpose in sources]
+        }
+    return {"從格基礎特徵": features, "從格文獻規則": matches, "從格候選": candidates}
+
+########## /////----------從格條件依據----------///// ##########
+# 依據類型與條件成立結果相互獨立; 依據類型: -1 無法識別, 0 客觀匹配, 1 工程判定, 2 尚未支援
+def following_condition_evidence_type(condition):
+    if not isinstance(condition, dict):
+        return -1
+    if "工程判定依據" in condition:
+        return 2 if condition["工程判定依據"].get("功能未支援") else 1
+    if condition.get("條件") in ("present", "absent", "visible", "rooted", "rootless", "excluded"):
+        return 0
+    return -1
+
+# 保留原始匹配結果, 逐項裁決文獻條件
+def following_record_evidence(record):
+    conditions = record["客觀依據"]
+    evidence_types = []
+    decisions = []
+    for condition in conditions:
+        kind = following_condition_evidence_type(condition)
+        evidence_types.append(kind)
+        decisions.append(_condition_decision(condition, kind))
+    evidence_types = tuple(evidence_types)
+    decisions = tuple(decisions)
+    result = None if record["含未明條件"] else structure_rules._following_record_result(record["原始規則"], decisions)
+    evidence = {
+        "規則行號": record["規則行號"],
+        "原始規則": record["原始規則"],
+        "依據類型": evidence_types,
+        "條件成立": record["條件成立"],
+        "文獻條件初判": decisions,
+        "文獻裁決": result,
+        "含未明條件": record["含未明條件"],
+        "文獻動作": (record["文獻動作"].copy() if record["文獻動作"] is not None else None)
+    }
+    if "聯合主勢依據" in record:
+        evidence["聯合主勢依據"] = _copy_evidence(record["聯合主勢依據"])
+    if 2 in evidence_types:
+        evidence["覆蓋限制"] = "功能未支援"
+    elif -1 in evidence_types:
+        evidence["覆蓋限制"] = "條件無法識別"
+    elif record["含未明條件"]:
+        evidence["覆蓋限制"] = "文獻條件未明"
+    elif record["文獻動作"] and record["文獻動作"]["動作"] == "allow" and record["文獻動作"]["目標"] is None:
+        evidence["覆蓋限制"] = "豁免範圍未明"
+    elif any(c.get("條件") == "pure" and c.get("主體") in constant.ten_god_groups for c in conditions):
+        evidence["覆蓋限制"] = "組外競爭範圍未明"
+    elif result is None and record["原始規則"][1:] == ("control", "日主"):
+        evidence["覆蓋限制"] = "日主力量未定義"
+    return evidence
+
+# 複合條件的獨立反證及正向支持
+def following_composite_decision(condition):
+    name = condition["條件"]
+    evidence = condition["工程判定依據"]
+    facts = evidence["實際值"]
+    action = condition["工程作用依據"]
+    result = condition["條件成立"]
+    if name == "pure":
+        if facts["competing_presence"] is True or facts["effective_interference"] is True:
+            return False
+        if result is True and not action["干擾來源"]:
+            return True
+    elif name == "uncontrolled":
+        if facts["effective_control"] is True:
+            return False
+        if result is True and not action["剋制來源"]:
+            return True
+    elif name in structure_rules._day_support_conditions:
+        # 有效生扶及通根反證
+        if any(action[group]["有效作用"] is True for group in ("印星", "比劫")):
+            return False
+        if name != "no_effective_support" and facts["rooted"] is True:
+            return False
+        # 真正無來源與基礎生扶受制分列; 受制可支持無有效生扶, 不能據此認定孤立
+        if result is True and all(row["來源存在"] is False or
+                (name != "isolated" and row["生扶受制"] is True) for row in action.values()):
+            return True
+    return None
+
+# 區分工程判定與文獻條件初判
+def following_condition_decision(condition):
+    return _condition_decision(condition, following_condition_evidence_type(condition))
+
+
+def _condition_decision(condition, evidence_type):
+    if evidence_type not in (0, 1):
+        return None
+    result = condition["條件成立"]
+    if evidence_type == 0:
+        return result
+    name = condition["條件"]
+    evidence = condition["工程判定依據"]
+    if name == "monthly_command":
+        # 本氣與司令均已核對時, 直接沿用分項查表的三態結果
+        return result
+    if name in structure_rules._composite_conditions: # 複合條件獨立裁決
+        return following_composite_decision(condition)
+    if name in ("support", "control", "weaken"): # 作用來源及目標的獨立反證
+        action = condition["工程作用依據"]
+        if action["來源存在"] is False or action["目標存在"] is False:
+            return False
+    if name == "dominant": # 保留主勢判定已有的獨立反證
+        if result is False and evidence.get("反證"):
+            return False
+    if name == "combined": # 合會不存在或候選化神不符
+        facts = evidence["實際值"]
+        if facts["combination_present"] is False or facts["target_element_match"] is False:
+            return False
+    # 工程成立結果作為文獻初步支持
+    return True if result is True else None
+
+########## /////----------從格文獻章節裁決----------///// ##########
+# 保留各項成立, 反證及未明依據, 不自行推定必要條件
+def following_section_evidence(section):
+    state = section["文獻狀態"]
+    records = []
+    lines = {True: [], False: [], None: []}
+    for row in section["規則記錄"]:
+        record = following_record_evidence(row)
+        records.append(record)
+        lines[record["文獻裁決"]].append(record["規則行號"])
+    result = None
+    if state == "排除":
+        result = False
+    elif state == "有記錄" and records:
+        if len(lines[True]) == len(records):
+            result = True
+        elif len(lines[False]) == len(records):
+            result = False
+    return {
+        "規則存在": section["規則存在"],
+        "文獻狀態": state,
+        "標記行號": section["標記行號"],
+        "原始標記": section["原始標記"],
+        "成立依據": tuple(lines[True]),
+        "反證依據": tuple(lines[False]),
+        "未明依據": tuple(lines[None]),
+        "章節裁決": result,
+        "規則裁決": records
+    }
+
+# 統一裁決當前文獻體系的各個章節
+def collect_following_section_decisions(matches):
+    sections = matches["規則分類"]
+    return {"規則版本": matches["規則版本"], "規則分類": {name: following_section_evidence(section) for name, section in sections.items()}}
+
+
+########## /////----------從格專屬條件裁決----------///// ##########
+# 按格局及文獻用途分配章節裁決, 不混合共用條件
+def evaluate_following_structure_selection(section_decisions, _shared = False):
+    sections = section_decisions["規則分類"]
+    candidates = {}
+    for name, group, sources in _following_candidates:
+        evidence = {purpose: {"來源": section, "依據": sections[section] if _shared else _copy_evidence(sections[section])} for section, purpose in sources}
+        basic = evidence["基本條件"]["依據"]
+        status = {True: "基本格局成立", False: "基本格局未成立", None: "基本條件未明"}[basic["章節裁決"]]
+        if basic.get("文獻狀態") in ("缺失", "未明"):
+            status = "文獻" + basic["文獻狀態"]
+        elif any(row.get("覆蓋限制") == "功能未支援" for row in basic.get("規則裁決", ())):
+            status = "功能未支援"
+        candidates[name] = {
+            "格局候選": name,
+            "候選類型": "從弱格局",
+            "十神組別": group,
+            "基本裁決": basic["章節裁決"],
+            "基本判定狀態": status,
+            "真從裁決": (evidence["真從條件"]["依據"]["章節裁決"] if "真從條件" in evidence else None),
+            "假從裁決": (evidence["假從條件"]["依據"]["章節裁決"] if "假從條件" in evidence else None),
+            "文獻依據": evidence
+        }
+    return candidates
+
+########## /////----------共用真從及假從裁決----------///// ##########
+# 共用條件獨立保留, 不直接覆蓋各格專屬裁決
+def evaluate_following_common_selection(section_decisions, _shared = False):
+    sections = section_decisions["規則分類"]
+    true_evidence = sections["true_following"] if _shared else _copy_evidence(sections["true_following"])
+    false_evidence = sections["false_following"] if _shared else _copy_evidence(sections["false_following"])
+    return {
+        "真從裁決": true_evidence["章節裁決"],
+        "假從裁決": false_evidence["章節裁決"],
+        "文獻依據": {
+            "真從條件": {"來源": "true_following", "依據": true_evidence},
+            "假從條件": {"來源": "false_following", "依據": false_evidence}
+        }
+    }
+
+# 比較專屬及共用裁決, 不自行設定文獻優先順序
+def following_selection_relation(specific, common):
+    if specific is None and common is None:
+        return "尚未確定"
+    if specific is None:
+        return "僅共用支持" if common is True else "僅共用反對"
+    if common is None:
+        return "僅專屬支持" if specific is True else "僅專屬反對"
+    if specific is common:
+        return "共同支持" if specific is True else "共同反對"
+    return "存在衝突"
+
+########## /////----------從格基本條件綜合裁決----------///// ##########
+# 覆蓋只報告文獻及功能缺口; 共用章節只查一次, 原因均為不可變元組
+def coverage(sources):
+    limits = {}
+    for purpose, source in sources.items():
+        section = source["依據"]
+        state = section.get("文獻狀態")
+        if state in ("缺失", "未明"):
+            limits[source["來源"]] = ("文獻" + state,)
+        else:
+            reasons = tuple(dict.fromkeys(r["覆蓋限制"] for r in section.get("規則裁決", ()) if "覆蓋限制" in r))
+            if purpose == "例外條件" and section.get("未明依據"):
+                reasons += ("例外條件未明",)
+            if reasons:
+                limits[source["來源"]] = reasons
+    return limits
+
+# 整合專屬及共用裁決, 保留各自的文獻依據及關係
+def collect_following_structure_decisions(matches, _shared = False):
+    section_decisions = collect_following_section_decisions(matches)
+    candidates = evaluate_following_structure_selection(section_decisions, _shared = _shared)
+    common = evaluate_following_common_selection(section_decisions, _shared = _shared)
+    shared_limits = coverage(common["文獻依據"])
+    for candidate in candidates.values():
+        candidate["真從依據關係"] = following_selection_relation(candidate["真從裁決"], common["真從裁決"])
+        candidate["假從依據關係"] = following_selection_relation(candidate["假從裁決"], common["假從裁決"])
+        candidate["文獻覆蓋限制"] = {**coverage(candidate["文獻依據"]), **shared_limits}
+    return {"規則版本": section_decisions["規則版本"], "文獻章節裁決": section_decisions["規則分類"], "共用從格裁決": common, "從格候選裁決": candidates}
+
+########## /////----------從格例外條件裁決----------///// ##########
+# 例外類型依據原始文獻條件及動作識別
+def following_exception_type(record):
+    action = record["文獻動作"]
+    if action is not None:
+        return {"allow": "允許", "transform": "轉格"}.get(action["動作"])
+    values = record["原始規則"]
+    if len(values) == 2 and values[1] == "excluded":
+        return "排除"
+    return "一般例外"
+
+# 保留例外條件的原始裁決, 不直接執行格局動作
+def following_exception_evidence(record, _shared = False):
+    evidence = {
+        "規則行號": record["規則行號"],
+        "原始規則": record["原始規則"],
+        "例外類型": following_exception_type(record),
+        "例外成立": record["文獻裁決"],
+        "含未明條件": record["含未明條件"],
+        "文獻動作": record["文獻動作"] if _shared else _copy_evidence(record["文獻動作"]),
+        "文獻依據": record if _shared else _copy_evidence(record)
+    }
+    if evidence["例外類型"] == "允許":
+        # 現有 allow 只指明何時允許, 未指明解除哪條限制; 保留觸發結果, 不撤銷反證
+        evidence["豁免範圍"] = record["文獻動作"]["目標"]
+        evidence["豁免裁決"] = False if record["文獻裁決"] is False else None
+    return evidence
+
+# 逐行整合例外條件, 不要求整個章節全部成立
+def following_exception_section(section, _shared = False):
+    records = {True: [], False: [], None: []}
+    for record in section["規則裁決"]:
+        records[record["文獻裁決"]].append(following_exception_evidence(record, _shared = _shared))
+    return {
+        "規則存在": section["規則存在"],
+        "文獻狀態": section["文獻狀態"],
+        "標記行號": section["標記行號"],
+        "原始標記": section["原始標記"],
+        "章節裁決": section["章節裁決"],
+        "成立例外": records[True],
+        "不成立例外": records[False],
+        "未明例外": records[None]
+    }
+
+# 按各格局的專屬文獻來源提取例外條件
+def collect_following_exception_decisions(section_decisions, _shared = False):
+    sections = section_decisions["規則分類"]
+    candidates = {}
+    for name, _, sources in _following_candidates:
+        candidates[name] = {section: following_exception_section(sections[section], _shared = _shared) for section, purpose in sources if purpose == "例外條件"}
+    return {"規則版本": section_decisions["規則版本"], "從格例外裁決": candidates}
+
+########## /////----------從格例外動作裁決----------///// ##########
+# 提取已成立及未明的例外動作, 不提前處理動作衝突
+def evaluate_following_exception_actions(sections, _shared = False):
+    actions = {"排除": [], "允許": [], "轉格": [], "一般例外": [], "未明例外": []}
+    for name, section in sections.items():
+        for key in ("成立例外", "未明例外"):
+            for record in section[key]:
+                category = record["例外類型"] if key == "成立例外" else "未明例外"
+                action = actions.get(category, actions["未明例外"])
+                action.append({"來源": name, "依據": record if _shared else _copy_evidence(record)})
+    return actions
+
+# 裁決當前文獻已記錄的例外動作, 文獻完整性由原始章節狀態獨立保留
+# False 僅代表沒有已知成立或待判定的指定例外, 不代表文獻已完整記載
+def following_exception_state(sections, actions, category):
+    if actions[category]:
+        return True
+    for record in actions["未明例外"]:
+        if record["依據"]["例外類型"] in (category, None):
+            return None
+    for section in sections.values():
+        if section["文獻狀態"] == "未明":
+            return None
+    return False
+
+########## /////----------從格例外綜合裁決----------///// ##########
+# 整合各格局例外依據及動作裁決, 保留候選及動作衝突
+def collect_following_exception_actions(section_decisions, _shared = False):
+    decisions = collect_following_exception_decisions(section_decisions, _shared = _shared)
+    candidates = {}
+    for name, sections in decisions["從格例外裁決"].items():
+        actions = evaluate_following_exception_actions(sections, _shared = _shared)
+        candidates[name] = {
+            "排除裁決": following_exception_state(sections, actions, "排除"),
+            "允許裁決": following_exception_state(sections, actions, "允許"),
+            "轉格裁決": following_exception_state(sections, actions, "轉格"),
+            "一般例外裁決": following_exception_state(sections, actions, "一般例外"),
+            "例外動作": actions,
+            "例外依據": sections
+        }
+    return {"規則版本": decisions["規則版本"], "從格例外裁決": candidates}
+
+########## /////----------從格綜合裁決----------///// ##########
+# 整合基本從格及例外裁決, 不重複計算文獻章節
+def collect_following_final_decisions(matches, _shared = False):
+    decisions = collect_following_structure_decisions(matches, _shared = _shared)
+    section_decisions = {"規則版本": decisions["規則版本"], "規則分類": decisions["文獻章節裁決"]}
+    exceptions = collect_following_exception_actions(section_decisions, _shared = _shared)
+    for name, candidate in decisions["從格候選裁決"].items():
+        candidate["例外裁決"] = exceptions["從格例外裁決"][name]
+    return decisions
+
+# 基本條件及例外動作的綜合裁決, 允許條件不直接推翻基本反證
+def following_candidate_decision(candidate):
+    basic = candidate["基本裁決"]
+    exceptions = candidate["例外裁決"]
+    excluded = exceptions["排除裁決"]
+    allowed = exceptions["允許裁決"]
+    transformed = exceptions["轉格裁決"]
+    general = exceptions["一般例外裁決"]
+    if basic is False: # 基本條件明確不成立
+        return False
+    # 明確排除及例外動作衝突
+    if excluded is True:
+        if allowed is not False or transformed is not False:
+            return None
+        return False
+    if basic is None: # 基本條件尚未取得充分支持
+        return None
+    # 存在尚未解決的阻斷例外
+    if any(state is not False for state in (excluded, transformed, general)):
+        return None
+    return True
+
+########## /////----------真假從綜合裁決----------///// ##########
+# 共用條件不能單獨確認專屬格局, 衝突時保留未明
+def following_subtype_decision(specific, common):
+    return specific if common is None or specific is common else None
+
+
+# 基本格局成立後才確認真假從類型, 保留單邊支持及文獻衝突
+def following_subtype_selection(candidate, common, decision):
+    true_specific = candidate["真從裁決"]
+    false_specific = candidate["假從裁決"]
+    true_common = common["真從裁決"]
+    false_common = common["假從裁決"]
+    true_result = following_subtype_decision(true_specific, true_common)
+    false_result = following_subtype_decision(false_specific, false_common)
+    # 專屬與共用文獻依據之間的衝突
+    evidence_conflict = any(specific is not None and shared is not None and specific is not shared for specific, shared in ((true_specific, true_common), (false_specific, false_common)))
+    # 真從與假從同時成立
+    conflict = true_result is True and false_result is True
+    subtype = None
+    status = "尚未確定"
+    if decision is False:
+        status = "基本格局未成立" if candidate.get("基本裁決") is False else "候選已排除"
+    elif decision is None:
+        status = "例外未決" if candidate.get("基本裁決") is True else candidate.get("基本判定狀態", "基本條件未明")
+    elif conflict or evidence_conflict:
+        status = "存在衝突"
+    elif true_result is True and false_result is False:
+        subtype = "真從"
+        status = "已確認"
+    elif false_result is True and true_result is False:
+        subtype = "假從"
+        status = "已確認"
+    elif true_result is True:
+        status = "僅真從支持"
+    elif false_result is True:
+        status = "僅假從支持"
+    elif true_result is False and false_result is False:
+        status = "均不支持"
+    return {
+        "真從綜合裁決": true_result,
+        "假從綜合裁決": false_result,
+        "真假從衝突": conflict,
+        "真假從文獻衝突": evidence_conflict,
+        "從格類型": subtype,
+        "從格類型判定狀態": status
+    }
+
+# 統一基本候選及真假從類型裁決
+def evaluate_following_final_selection(decisions):
+    common = decisions["共用從格裁決"]
+    return _finalize_following_candidates(deepcopy(decisions["從格候選裁決"]), common)
+
+
+# 入口新建的候選不另行返回, 直接補全裁決; 公開分段介面仍隔離呼叫方的資料
+def _finalize_following_candidates(candidates, common):
+    for candidate in candidates.values():
+        decision = following_candidate_decision(candidate)
+        candidate["候選裁決"] = decision
+        candidate.update(following_subtype_selection(candidate, common, decision))
+    return candidates
+
+########## /////----------從格候選衝突裁決----------///// ##########
+# 區分有效競爭候選及文獻尚未支援的候選, 不自行設定格局優先順序
+def resolve_following_structure(candidates, _shared = False):
+    groups = {True: [], False: [], None: []}
+    unsupported, competing, transformations = [], [], []
+    for name, candidate in candidates.items():
+        source_decision = candidate["候選裁決"]
+        groups[source_decision].append(name)
+        if source_decision is None:
+            state = candidate["文獻依據"]["基本條件"]["依據"]["文獻狀態"]
+            if state in ("缺失", "未明"):
+                unsupported.append(name)
+            else:
+                competing.append(name)
+        exceptions = candidate["例外裁決"]
+        for record in exceptions["例外動作"]["轉格"]:
+            target = record["依據"]["文獻動作"]["目標"]
+            target_exists = target in candidates
+            target_decision = candidates[target]["候選裁決"] if target_exists else None
+            transformations.append({
+                "來源格局": name,
+                "目標格局": target,
+                "來源裁決": source_decision,
+                "目標存在": target_exists,
+                "目標裁決": target_decision,
+                "阻斷選格": source_decision is not False and target_decision is not False,
+                "文獻依據": record if _shared else _copy_evidence(record)
+            })
+    supported = tuple(groups[True])
+    selected = None
+    if len(supported) == 1 and not competing and not any(record["阻斷選格"] for record in transformations):
+        selected = supported[0]
+    return {
+        "成立候選": supported,
+        "排除候選": tuple(groups[False]),
+        "未明候選": tuple(groups[None]),
+        "未支援候選": tuple(unsupported),
+        "未明競爭候選": tuple(competing),
+        "候選衝突": len(supported) > 1,
+        "轉格候選": transformations,
+        "最終格局": selected,
+        "文獻覆蓋受限": bool(unsupported) or any(c.get("文獻覆蓋限制") for c in candidates.values())
+    }
+
+########## /////----------從格文獻證據匯出----------///// ##########
+# 章節只持有行引用; 缺失, 問號及明確排除仍由章節標記表示, 不補造文獻行
+def _following_literature(matches, sections, evidence):
+    system = matches["規則版本"]
+    metadata = structure_rules.get_following_structure_metadata(system)
+    records = {}
+    for name, section in sections.items():
+        refs = []
+        rows = matches["規則分類"][name]["規則記錄"]
+        for raw, record in zip(rows, section["規則裁決"], strict = True):
+            key = ("literature", system, metadata["file"], name, record["規則行號"])
+            conditions, joint = structure_rules._following_record_refs(raw, evidence)
+            if joint:
+                record["聯合主勢依據"] = joint
+            # 同一行主勢可由文獻指定模式或沿用設定, 引用包含實際採用的模式與統計集合
+            if "dominant" in record["原始規則"]:
+                key += (joint or conditions[0],)
+            record["條件依據"] = conditions
+            records[key] = record
+            refs.append(key)
+        section["規則裁決"] = tuple(refs)
+    return {"規則版本": system, "文獻資訊": metadata, "章節": sections, "記錄": records}
+
+
+# 取格和轉格已裁決, 保留各用途的章節名及例外動作的原始行引用
+def _following_candidate_refs(candidates, common, resolution, literature):
+    for candidate in (*candidates.values(), common):
+        candidate["文獻依據"] = {purpose: source["來源"] for purpose, source in candidate["文獻依據"].items()}
+    # 行號在同一檔案內唯一; 例外及轉格動作同指對應原文, 無須再複製記錄
+    by_line = {ref[4]: ref for ref in literature["記錄"]}
+    for candidate in candidates.values():
+        exceptions = candidate["例外裁決"]
+        for section in exceptions.pop("例外依據").values():
+            for state in ("成立例外", "不成立例外", "未明例外"):
+                for item in section[state]:
+                    key = by_line[item["規則行號"]]
+                    record = literature["記錄"][key]
+                    record["例外類型"] = item["例外類型"]
+                    if "豁免裁決" in item:
+                        record.update(豁免範圍 = item["豁免範圍"], 豁免裁決 = item["豁免裁決"])
+        for category, actions in exceptions["例外動作"].items():
+            exceptions["例外動作"][category] = [by_line[row["依據"]["規則行號"]] for row in actions]
+    for change in resolution["轉格候選"]:
+        change["文獻依據"] = by_line[change["文獻依據"]["依據"]["規則行號"]]
+
+
+########## /////----------從格分析總入口----------///// ##########
+# 只在此入口共用未公開的中間資料; 先按原有完整依據裁決, 再移交本次輸出的所有權
+def analyse_following_structure(four_pillars, structure_system = None, birth_datetime = None, command_system = None):
+    features = structure_rules.collect_following_structure_features(four_pillars, birth_datetime, command_system)
+    system = structure_rules._resolve_following_structure_system(structure_system)
+    model = structure_rules.EffectiveRelationModel(features)
+    matches = structure_rules._match_following_sections(system, structure_rules._load_following_structure(system), features, model)
+    decisions = collect_following_final_decisions(matches, _shared = True)
+    common = decisions["共用從格裁決"]
+    candidates = _finalize_following_candidates(decisions["從格候選裁決"], common)
+    resolution = resolve_following_structure(candidates, _shared = True)
+    evidence = {}
+    literature = _following_literature(matches, decisions["文獻章節裁決"], evidence)
+    # 引用已轉存, 匯出模型快照前先釋放逐行匹配容器
+    del matches
+    _following_candidate_refs(candidates, common, resolution, literature)
+    literature["共用從格裁決"] = common
+    return {
+        "客觀特徵": features,
+        "工程證據": {"有效作用": model.export_evidence(), "結構判定": evidence},
+        "文獻裁決": literature,
+        "候選格局": candidates,
+        "綜合裁決": resolution
+    }
+
+
+# 固定欄位保留三態原值; 診斷按需獨立返回, 不把原文或工程鍵展成特徵列
+def flatten_following_structure(analysis, diagnostics = False):
+    features = analysis["客觀特徵"]
+    distribution = features["力量分布"]
+    literature = analysis["文獻裁決"]
+    result = {"日主": features["日主依據"]["日主"], "日主強弱": features["日主依據"]["日主強弱"]}
+    for field in ("總力量", "生扶比例", "非生扶比例", "HHI", "標準化Entropy"):
+        result[field] = distribution[field]
+    result["規則版本"] = literature["規則版本"]
+    for section in structure_rules.following_structure_sections:
+        for field in ("文獻狀態", "章節裁決"):
+            result[section + "_" + field] = literature["章節"][section][field]
+    for name, _, _ in _following_candidates:
+        for field in ("基本裁決", "真從綜合裁決", "假從綜合裁決", "候選裁決", "從格類型", "從格類型判定狀態"):
+            result[name + "_" + field] = analysis["候選格局"][name][field]
+    for field in ("最終格局", "候選衝突", "文獻覆蓋受限"):
+        result[field] = analysis["綜合裁決"][field]
+    if diagnostics:
+        return result, _copy_evidence(analysis["工程證據"])
+    return result

@@ -33,18 +33,18 @@ def stem_YamYeung_relation(stem_a, stem_b):
     return (YamYeung_a + YamYeung_b) % 2
 
 ########## 十神 ##########
-# 十神以日干（日主）為基準，判斷其他天干與日干之間的關係
-# 十神由兩層關係決定：五行關係，陰陽關係
+# 十神以日干（日主）為基準, 判斷其他天干與日干之間的關係
+# 十神由兩層關係決定: 五行關係, 陰陽關係
 #
 #    五行生剋關係
-#    element_rel 使用以下定義：
+#    element_rel 使用以下定義:
 #     0 = 同我  -> 比劫
 #    +1 = 我生  -> 食傷
 #    +2 = 我剋  -> 財星
 #    -2 = 剋我  -> 官殺
 #    -1 = 生我  -> 印星
 #
-#    五行關係先決定十神所屬的五個大類：
+#    五行關係先決定十神所屬的五個大類:
 #
 #    比劫 = 比肩 + 劫財
 #    食傷 = 食神 + 傷官
@@ -52,7 +52,7 @@ def stem_YamYeung_relation(stem_a, stem_b):
 #    官殺 = 七殺（偏官）+ 正官
 #    印星 = 偏印 + 正印
 #
-#    五行關係 + 陰陽關係共同決定具體十神：
+#    五行關係 + 陰陽關係共同決定具體十神:
 #
 #    同陰陽 (0)      異陰陽 (1)
 #      比肩             劫財
@@ -92,9 +92,55 @@ def ten_god(day_stem, target_stem):
         return "偏印" if YamYeung_rel == 0 else "正印"
     return None
 
+_god_groups = {god: constant.ten_god_groups[i // 2] for i, god in enumerate(constant.ten_gods)}
+
+# 根據日干及目標五行返回十神組別, 不區分正偏
+def element_ten_god_group(day_stem, target_element):
+    if day_stem not in constant.ten_stems:
+        raise ValueError("Invalid day stem")
+    if target_element not in constant.five_elements:
+        raise ValueError("Invalid target element")
+    day_element = constant.stems_elements(day_stem)
+    relation = element_relation(day_element, target_element)
+    return constant.ten_god_groups[relation % 5]
+
+# monthly_main_qi 核對本氣, human_command 只核對已有的司令
+# 人元司令沿用 analyse_command 的十神及組別列表, 亦可提供單一名稱
+# 多個司令結論不一致時保留未明, 只有組別時不可反推具體十神
+def _following_month_matches(subject, month):
+    group = subject in constant.ten_god_groups
+    field = "十神組別" if group else "十神"
+    main = month["本氣" + field] == subject
+    command = month["人元司令"]
+    if command is None:
+        return main, None
+    if isinstance(command, dict):
+        names = command.get("司令" + field)
+        if names is None and group:
+            names = command.get("司令十神")
+    else:
+        names = command
+    if not isinstance(names, (list, tuple)):
+        names = (names,)
+    matches = set()
+    for name in names:
+        if group and name in constant.ten_gods:
+            name = _god_groups[name]
+        if name not in (constant.ten_god_groups if group else constant.ten_gods):
+            return main, None
+        matches.add(name == subject)
+    return main, matches.pop() if len(matches) == 1 else None
+
+########## 柱位距離 ##########
+# 同柱透藏只佔一個柱位, 保留來源與目標的全部配對; 最短柱距只用於工程門檻
+def _position_distances(source, target):
+    order = constant.natal_pillars
+    pairs = tuple((a, b, abs(order.index(a) - order.index(b))) for a in source for b in target)
+    return pairs, min((distance for _, _, distance in pairs), default = None)
+
 ########## 天干五合 ##########
-# 天干五合：甲己合土,乙庚合金,丙辛合水,丁壬合木,戊癸合火
-# 天干順序：甲 乙 丙 丁 戊 己 庚 辛 壬 癸
+# 天干五合: 甲己合土,乙庚合金,丙辛合水,丁壬合木,戊癸合火
+# 天干順序: 甲 乙 丙 丁 戊 己 庚 辛 壬 癸
 # 表示兩個天干相合
 def stem_five_relation(stem_a, stem_b):
     index_a = constant.ten_stems.index(stem_a)
@@ -108,7 +154,7 @@ def stem_five_relation(stem_a, stem_b):
 # 丁壬 -> 木
 # 戊癸 -> 火
 def stem_five_element(stem_a, stem_b):
-    if not stem_five_relation(stem_a, stem_b): #如果兩個天干不五合，返回 None
+    if not stem_five_relation(stem_a, stem_b): #如果兩個天干不五合, 返回 None
         return None
     index = constant.ten_stems.index(stem_a)
     # five_elements = ["木", "火", "土", "金", "水"]
@@ -116,7 +162,7 @@ def stem_five_element(stem_a, stem_b):
     return constant.five_elements[element_index]
 
 ########### 地支六沖 ###########
-# 地支六沖：
+# 地支六沖:
 # 子午相沖
 # 丑未相沖
 # 寅申相沖
@@ -133,7 +179,7 @@ def branch_six_clash_relation(branch_a, branch_b):
 
 
 ############ 地支六合 ###########
-# 地支六合：
+# 地支六合:
 # 子丑合土
 # 寅亥合木
 # 卯戌合火
@@ -166,16 +212,16 @@ def branch_six_combine_element(branch_a, branch_b):
 # 巳酉丑合金
 # 沒有土
 #
-# 十二地支順序：子 丑 寅 卯 辰 巳 午 未 申 酉 戌 亥
-# 每一组三合中的三個地支，在十二地支循環中位置相差 4
-# 完整三合需要三個不同的地支全部出現，只有其中兩個時屬於三合中的兩支，不等於完整三合
+# 十二地支順序: 子 丑 寅 卯 辰 巳 午 未 申 酉 戌 亥
+# 每一组三合中的三個地支, 在十二地支循環中位置相差 4
+# 完整三合需要三個不同的地支全部出現, 只有其中兩個時屬於三合中的兩支, 不等於完整三合
 def branch_three_combine_relation(branch_a, branch_b, branch_c):
     if len({branch_a, branch_b, branch_c}) != 3:
         return False
     index_a = constant.twelve_branches.index(branch_a)
     index_b = constant.twelve_branches.index(branch_b)
     index_c = constant.twelve_branches.index(branch_c)
-    return (index_a % 4 == index_b % 4 == index_c % 4) #三合的三個地支在十二地支循環中每隔4位出現，因此 index % 4 相同
+    return (index_a % 4 == index_b % 4 == index_c % 4) #三合的三個地支在十二地支循環中每隔4位出現, 因此 index % 4 相同
 
 def branch_three_combine_element(branch_a, branch_b, branch_c):
     # 根據三合的地支返回五行
@@ -186,7 +232,7 @@ def branch_three_combine_element(branch_a, branch_b, branch_c):
     if not branch_three_combine_relation(branch_a, branch_b, branch_c):
         return None
     index = constant.twelve_branches.index(branch_a)
-    # 接下來根據 index % 4 判斷：0 -> 水, 1 -> 金, 2 -> 火, 3 -> 木
+    # 接下來根據 index % 4 判斷: 0 -> 水, 1 -> 金, 2 -> 火, 3 -> 木
     if index % 4 == 0:
         return "水"
     elif index % 4 == 1:
@@ -210,9 +256,9 @@ def branch_three_combine_group_element(branch):
         return "木"
 
 ########## 地支三會 ##########
-# 地支三會：寅卯辰會木, 巳午未會火, 申酉戌會金, 亥子丑會水
+# 地支三會: 寅卯辰會木, 巳午未會火, 申酉戌會金, 亥子丑會水
 # 子 丑 寅 卯 辰 巳 午 未 申 酉 戌 亥
-# 三個地支必須互不相同，並且能在十二地支循環中排列成連續三個位置。
+# 三個地支必須互不相同, 並且能在十二地支循環中排列成連續三個位置
 def branch_three_meeting_relation(branch_a, branch_b, branch_c):
     if len({branch_a, branch_b, branch_c}) != 3:
         return False
@@ -239,27 +285,27 @@ def branch_three_meeting_element(branch_a, branch_b, branch_c):
         return "水"
 
 ########## 地支六害 ##########
-# 地支六害：子未相害,丑午相害,寅巳相害,卯辰相害,申亥相害,酉戌相害
+# 地支六害: 子未相害,丑午相害,寅巳相害,卯辰相害,申亥相害,酉戌相害
 def branch_six_harm_relation(branch_a, branch_b):
     index_a = constant.twelve_branches.index(branch_a)
     index_b = constant.twelve_branches.index(branch_b)
     return (index_a + index_b) % 12 == 7
 
 ########## 地支六破 ##########
-# 地支六破：子酉相破,丑辰相破,寅亥相破,卯午相破,巳申相破,未戌相破
+# 地支六破: 子酉相破,丑辰相破,寅亥相破,卯午相破,巳申相破,未戌相破
 def branch_six_break_relation(branch_a, branch_b):
     break_pairs = [{"子", "酉"}, {"丑", "辰"}, {"寅", "亥"}, {"卯", "午"}, {"巳", "申"}, {"未", "戌"}]
     return {branch_a, branch_b} in break_pairs
 
 
 ########## 地支相刑 ##########
-# 地支相刑：
-# 1. 寅巳申三刑（無恩之刑） 寅、巳、申三支構成三刑
-# 2. 丑未戌三刑（恃勢之刑） 丑、未、戌三支構成三刑
-# 3. 子卯相刑  （無禮之刑） 子、卯互刑
+# 地支相刑:
+# 1. 寅巳申三刑（無恩之刑） 寅, 巳, 申三支構成三刑
+# 2. 丑未戌三刑（恃勢之刑） 丑, 未, 戌三支構成三刑
+# 3. 子卯相刑  （無禮之刑） 子, 卯互刑
 # 4. 自刑                辰辰,午午,酉酉,亥亥
 def branch_punishment(branches):
-    punishments = []  # 可能有子卯、自刑同時存在的情況
+    punishments = []  # 可能有子卯, 自刑同時存在的情況
     branch_set = set(branches)
     if {"寅", "巳", "申"}.issubset(branch_set):
         punishments.append("寅巳申")

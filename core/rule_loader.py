@@ -1,5 +1,6 @@
 from configparser import ConfigParser
 from functools import lru_cache
+from rule_matcher import numeric_operators
 
 ########## /////----------規則資料讀取----------///// ##########
 # 讀取及校驗指定規則類別的總索引
@@ -66,10 +67,86 @@ def get_rule_file(rule_path, rule_system = None):
     return file_path
 
 
-# 逐行讀取規則文件，忽略空行及註釋
+# 逐行讀取規則文件, 忽略空行及註釋
 def read_rule_lines(file_path):
     with file_path.open("r", encoding = "utf-8") as file:
         for line_number, line in enumerate(file, start = 1):
             line = line.split("#", 1)[0].strip()
             if line:
                 yield line_number, line
+
+
+# 章節頭以欄位為 None 表示, 保留空節, 原文與行號, 讓各讀取器按原順序校驗
+# 指定固定章名時共用章節檢查，其餘格式保留各自的錯誤診斷
+def iter_section_rows(file_path, names = None, label = None):
+    section = None
+    seen = set()
+    for number, line in read_rule_lines(file_path):
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip()
+            if names is not None:
+                if section not in names:
+                    raise ValueError(f"Invalid {label} section at line {number}")
+                if section in seen:
+                    raise ValueError(f"Duplicate {label} section at line {number}")
+                seen.add(section)
+            yield number, section, line, None
+        else:
+            if names is not None and section is None:
+                raise ValueError(f"Missing {label} section at line {number}")
+            yield number, section, line, line.split()
+
+
+# 兩份工程檔共用欄位驗證, 每節須完整且每個鍵只出現一次, 保存原始行號
+def _read_decision_sections(file_path, section_fields, limits, allow_unknown = False, pair_section = None, *, text_fields = (), set_fields = ()):
+    states = {"True": True, "False": False}
+    if allow_unknown:
+        states["?"] = None
+    sections = {}
+    for number, section, line, fields in iter_section_rows(file_path):
+        location = f"{file_path}, line {number}"
+        if fields is None:
+            if section not in section_fields or section in sections:
+                raise ValueError(f"{location}: Invalid or duplicate section: {section}")
+            sections[section] = {}
+            continue
+        if section is None:
+            raise ValueError(f"{location}: Missing decision section")
+        key = fields[0]
+        numeric = key in limits
+        # 只有領域指定的章節及欄位可接受文字或多值, 保留原序供領域校驗重複項
+        if (section, key) in set_fields:
+            if len(fields) < 2:
+                raise ValueError(f"{location}: Invalid fields in {section}: {line}")
+            expected = tuple(fields[1:])
+        elif len(fields) != (3 if numeric or section == pair_section else 2):
+            raise ValueError(f"{location}: Invalid fields in {section}: {line}")
+        elif (section, key) in text_fields:
+            expected = fields[1]
+        elif numeric:
+            comparison, value = fields[1:]
+            if comparison not in numeric_operators:
+                raise ValueError(f"{location}: Invalid comparison: {comparison}")
+            try:
+                threshold = float(value)
+            except ValueError as error:
+                raise ValueError(f"{location}: Invalid threshold: {value}") from error
+            maximum = limits[key]
+            if not 0 <= threshold <= maximum:
+                raise ValueError(f"{location}: Threshold outside [0, {maximum}]: {value}")
+            expected = (comparison, threshold)
+        else:
+            try:
+                if section == pair_section:
+                    key = (states[fields[0]], states[fields[1]])
+                expected = states[fields[-1]]
+            except KeyError as error:
+                raise ValueError(f"{location}: Invalid boolean in {section}: {line}") from error
+        if key not in section_fields[section] or key in sections[section]:
+            raise ValueError(f"{location}: Invalid or duplicate parameter in {section}: {key}")
+        sections[section][key] = (number, expected)
+    for name, keys in section_fields.items():
+        missing = set(keys).difference(sections.get(name, ()))
+        if missing:
+            raise ValueError(f"{file_path}: Missing parameters in {name}: {missing}")
+    return sections

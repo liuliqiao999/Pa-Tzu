@@ -1,0 +1,39 @@
+[support]
+source_proportion >= 0.15
+target_proportion >= 0.10
+relative_strength >= 0.30
+position_distance <= 2
+
+[control]
+source_proportion >= 0.20
+target_proportion >= 0.10
+relative_strength >= 0.50
+position_distance <= 2
+
+[weaken]
+source_proportion >= 0.15
+target_proportion >= 0.10
+relative_strength >= 0.40
+position_distance <= 2
+
+[transformation]
+target_proportion >= 0.30
+monthly_main_qi True
+human_command True
+visible True
+rooted True
+
+[interference]
+relative_strength >= 0.60
+position_distance <= 1
+
+[transformation_interference]
+branch_clash True
+competing_combination True
+effective_control True
+
+[day_master_support]
+source_proportion >= 0.15
+position_distance <= 1
+visible True
+rooted True

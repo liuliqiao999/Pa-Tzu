@@ -4,7 +4,7 @@ import rules
 ########## /////----------基礎五行統計----------///// ##########
 # 五行統計
 def analyse_five_elements(four_pillars):
-    counts = [0, 0, 0, 0, 0]  # 木、火、土、金、水
+    counts = [0, 0, 0, 0, 0]  # 木, 火, 土, 金, 水
     for pillar in four_pillars.values():
         stem = pillar[0]
         branch = pillar[1]
@@ -38,9 +38,13 @@ def element_ratio(four_pillars):
     outcome = analyse_five_elements(four_pillars)
     return [count / 8 for count in outcome]
 
+# 力量未知或分母為零時保留未明
+def _strength_ratio(weight, total):
+    return weight / total if weight is not None and total else None
+
 # 藏干五行統計
 def analyse_hidden_elements(four_pillars):
-    counts = [0, 0, 0, 0, 0]  # 木、火、土、金、水
+    counts = [0, 0, 0, 0, 0]  # 木, 火, 土, 金, 水
     for pillar in four_pillars.values():
         branch = pillar[1]
         for stem in constant.hidden_stems(branch):
@@ -71,12 +75,12 @@ def analyse_roots(four_pillars):
     return roots
 
 ########## 根氣強度 ##########
-# 判斷某一天干在四柱地支中的根氣。地支藏干按照 constant.hidden_stems() 的順序：
+# 判斷某一天干在四柱地支中的根氣; 地支藏干按照 constant.hidden_stems() 的順序:
 # 第一藏干（本氣）  -> 3
 # 第二藏干（中氣）  -> 2
 # 第三藏干（餘氣）  -> 1
 # 無同五行藏干     -> 0
-# 返回順序：[年支, 月支, 日支, 時支]
+# 返回順序: [年支, 月支, 日支, 時支]
 def root_strength(stem, four_pillars):
     stem_element = constant.stems_elements(stem)
     strengths = []
@@ -93,65 +97,68 @@ def root_strength(stem, four_pillars):
     return strengths
 
 ########## 根氣位置加權 ##########
-# root_strength() 返回：[年支, 月支, 日支, 時支]
-# 位置權重可另外設定
-# 加權後再求總和，作為日主得地程度的基礎分數
-# PS：這些數值是程式模型的可調參數，並不是固定命理定律
+# root_strength() 返回: [年支, 月支, 日支, 時支]
+# 位置權重可另外設定; 加權後再求總和, 作為日主得地程度的基礎分數
+# PS: 這些數值是程式模型的可調參數, 並不是固定命理定律
 root_position_weights = [0.7, 1.0, 1.0, 0.7] #[年支, 月支, 日支, 時支], 可調整
 def weighted_root_strength(stem, four_pillars):
-    strengths = root_strength(stem, four_pillars)
-    weighted = []
-    for i in range(len(strengths)):
-        weighted.append(strengths[i] * root_position_weights[i])
-    return weighted
+    return _weight_roots(root_strength(stem, four_pillars))
+
+def _weight_roots(strengths):
+    return [strength * root_position_weights[i] for i, strength in enumerate(strengths)]
+
 def total_weighted_root_strength(stem, four_pillars):
     return sum(weighted_root_strength(stem, four_pillars))
 
 ########## 得令 ##########
 # 得令以日主五行與月令（月支）五行之間的關係判斷
-# 若月令與日主同五行，或月令生日主： -> 得令 True
+# 若月令與日主同五行, 或月令生日主:  -> 得令 True
 def has_seasonal_support(four_pillars):
     day_stem = four_pillars["day"][0]
     month_branch = four_pillars["month"][1]
     day_element = constant.stems_elements(day_stem)
     month_element = constant.branches_elements(month_branch)
     relation = rules.element_relation(day_element, month_element)
-    return relation in [0, -1] # 0表示同五行，-1表示月令生日主
+    return relation in [0, -1] # 0表示同五行, -1表示月令生日主
 
 ########## 得地 ##########
-# 得地主要看日主是否在四柱地支中有根。
-# 若日干在任一地支藏干中找到相同五行，則視為日主得地，返回 True；
+# 得地主要看日主是否在四柱地支中有根
+# 若日干在任一地支藏干中找到相同五行, 則視為日主得地, 返回 True;
 # 此處只判斷是否通根
 def has_root_support(four_pillars):
     day_stem = four_pillars["day"][0]
     return stem_has_root(day_stem,four_pillars)
 
 ########## 整體生扶 ##########
-# relation_strength：[官殺, 印星, 比劫, 食傷, 財星]
-# 印星 + 比劫為生扶日主的力量；
-# 官殺 + 食傷 + 財星為非生扶力量。
+# relation_strength: [官殺, 印星, 比劫, 食傷, 財星]
+# 印星 + 比劫為生扶日主的力量;
+# 官殺 + 食傷 + 財星為非生扶力量
 def has_overall_support(four_pillars):
-    strengths = relation_strength(four_pillars)
+    return _support_balance(relation_strength(four_pillars))[2]
+
+def _support_balance(strengths):
     support = strengths[1] + strengths[2]
     non_support = strengths[0] + strengths[3] + strengths[4]
-    return support > non_support
+    return support, non_support, support > non_support
 
 ########## 得地分數 ##########
-# total_weighted_root_strength() 同時考慮：
-# 藏干層級：本氣 / 中氣 / 餘氣
-# 地支位置：年 / 月 / 日 / 時
+# total_weighted_root_strength() 同時考慮:
+# 藏干層級: 本氣 / 中氣 / 餘氣
+# 地支位置: 年 / 月 / 日 / 時
 # 最大根氣 = 3 * sum(root_position_weights)
 # 將結果 normalise 到 0 ~ 1
 def root_score(four_pillars):
     day_stem = four_pillars["day"][0]
-    raw_score = total_weighted_root_strength(day_stem, four_pillars)
+    return _root_score(total_weighted_root_strength(day_stem, four_pillars))
+
+def _root_score(raw_score):
     maximum = 3 * sum(root_position_weights)
     return raw_score / maximum
 
 
 ########## /////----------月令分析----------///// ##########
 ########## 旺相休囚死 ##########
-# 根據日主五行與月令五行的關係，返回日主在月令中的旺相休囚死狀態
+# 根據日主五行與月令五行的關係, 返回日主在月令中的旺相休囚死狀態
 # element_relation(day_element, month_element):
 #  0  -> 同我      -> 旺
 # -1  -> 月令生我   -> 相
@@ -164,8 +171,7 @@ def seasonal_state(four_pillars):
     day_element = constant.stems_elements(day_stem)
     month_element = constant.branches_elements(month_branch)
     relation = rules.element_relation(day_element, month_element)
-    # relation: -2, -1, 0, +1, +2
-    # state:     死, 相, 旺, 休, 囚
+    # relation: -2, -1, 0, +1, +2; state:     死, 相, 旺, 休, 囚
     relation_state_index = [0, 3, 4, 2, 1]
     return constant.seasonal_states[relation_state_index[relation + 2]]
 
@@ -179,7 +185,7 @@ def season_score(four_pillars):
 
 ########## /////----------天干生扶分析----------///// ##########
 ########## 天干生扶分數 ##########
-# 以日主五行為基準，分析其餘三個天干對日主的作用
+# 以日主五行為基準, 分析其餘三個天干對日主的作用
 stem_support_relation_score = [-1.0, 1.0, 1.0, -0.7, -0.5] # [剋我 生我 同我 我生 我剋]
 def stem_support_score(four_pillars):
     day_stem = four_pillars["day"][0]
@@ -194,9 +200,9 @@ def stem_support_score(four_pillars):
     return score
 
 ########## 得勢分數 ##########
-# stem_support_score() 只計算：年干、月干、時干
-# 每個天干的分數範圍約為 -1 ~ +1，因此三個天干的總分理論範圍約為：-3 ~ +3
-# 將其 normalize 到 0 ~ 1：
+# stem_support_score() 只計算: 年干, 月干, 時干
+# 每個天干的分數範圍約為 -1 ~ +1, 因此三個天干的總分理論範圍約為: -3 ~ +3
+# 將其 normalise 到 0 ~ 1:
 # -3 -> 0
 #  0 -> 0.5
 # +3 -> 1
@@ -211,6 +217,9 @@ def day_master_strength(four_pillars):
     season = season_score(four_pillars)
     root = root_score(four_pillars)
     support = support_score(four_pillars)
+    return _strength_from_scores(season, root, support)
+
+def _strength_from_scores(season, root, support):
     # 極強
     if season >= 0.8 and root >= 0.6 and support >= 0.6:
         return constant.strength[4]
@@ -238,11 +247,11 @@ def day_master_strength(four_pillars):
     return constant.strength[2]
 
 ########## 從弱初步判斷 ##########
-# 從弱的第一層條件：日主明顯失令, 日主幾乎無根, 天干印比生扶不足, 整體明面干支亦不以生扶日主為主
-# 只判斷是否具備從格傾向, 不區分從財、從官殺、從兒等具體類型
-# 就是日主極弱，以及沒有得勢
+# 從弱的第一層條件: 日主明顯失令, 日主幾乎無根, 天干印比生扶不足, 整體明面干支亦不以生扶日主為主
+# 只判斷是否具備從格傾向, 不區分從財, 從官殺, 從兒等具體類型
+# 就是日主極弱, 以及沒有得勢
 # 極弱且整體生扶不足 -> 從弱傾向
-# 偏弱時必須完全無根，且整體生扶不足
+# 偏弱時必須完全無根, 且整體生扶不足
 # 中和及以上不考慮從弱
 def weak_following_structure(four_pillars):
     strength = day_master_strength(four_pillars)
@@ -268,10 +277,10 @@ def relation_counts(four_pillars):
     return counts
 
 ########## 從格力量統計 ##########
-# 統計其餘天干及四個地支藏干與日主的五行關係。
-# 天干每個計 3 分; 地支藏干：本氣 -> 3 中氣 -> 2 餘氣 -> 1; 日干本身不計入
+# 統計其餘天干及四個地支藏干與日主的五行關係
+# 天干每個計 3 分; 地支藏干: 本氣 -> 3 中氣 -> 2 餘氣 -> 1; 日干本身不計入
 def relation_strength(four_pillars):
-    strengths = [0, 0, 0, 0, 0] # 返回順序：[剋我, 生我, 同我, 我生, 我剋]
+    strengths = [0, 0, 0, 0, 0] # 返回順序: [剋我, 生我, 同我, 我生, 我剋]
     day_element = constant.stems_elements(four_pillars["day"][0]) #日干
     for pillar_name, pillar in four_pillars.items():
         stem, branch = pillar
@@ -290,20 +299,20 @@ def relation_strength(four_pillars):
 
 ########## 從弱類型 ##########
 # 剋我 -> 官殺, 生我 -> 印, 同我 -> 比劫, 我生 -> 食傷, 我剋 -> 財 ###十神五大類
-# 日主極弱，只有從官殺，從兒，從財
+# 日主極弱, 只有從官殺, 從兒, 從財
 # 官殺最大 -> 從官殺, 食傷最大 -> 從兒, 財最大 -> 從財
 # 可以有多個答案
-# 主勢佔三者總力量至少 50%，才判定具體從格
-# 若不具備從弱條件返回 None；具備但主勢不明確返回空 list
+# 主勢佔三者總力量至少 50%, 才判定具體從格
+# 若不具備從弱條件返回 None; 具備但主勢不明確返回空 list
 def weak_following_type(four_pillars):
     # 不符合從弱條件
     if not weak_following_structure(four_pillars):
         return None
-    strengths = relation_strength(four_pillars)# 五類十神力量：[官殺, 印星, 比劫, 食傷, 財星]
-    # 從弱只考慮官殺、食傷、財星三類
+    strengths = relation_strength(four_pillars)# 五類十神力量: [官殺, 印星, 比劫, 食傷, 財星]
+    # 從弱只考慮官殺, 食傷, 財星三類
     candidate_types = {"從官殺": strengths[0],"從兒": strengths[3], "從財": strengths[4]}
     total = sum(candidate_types.values())
-    # 符合從弱條件，但三類力量均為零
+    # 符合從弱條件, 但三類力量均為零
     if total == 0:
         return []
     maximum = max(candidate_types.values())
@@ -327,8 +336,8 @@ def dominant_structure(four_pillars):
     strengths = relation_strength(four_pillars)
     if not strong_following_structure(four_pillars):
         return None
-    # 比劫可以和印星並列，但不能和異黨並列
-    if not (strengths[2] >= strengths[1] 
+    # 比劫可以和印星並列, 但不能和異黨並列
+    if not (strengths[2] >= strengths[1]
         and strengths[2] > strengths[0]
         and strengths[2] > strengths[3]
         and strengths[2] > strengths[4]):
@@ -336,10 +345,9 @@ def dominant_structure(four_pillars):
     day_element = constant.stems_elements(four_pillars["day"][0])
     index = constant.five_elements.index(day_element)
     return constant.dominant_structures[index]
-    
-########## 特殊格局 ##########
 
-# 優先判斷專旺，其次從強，再判斷極弱從格, 普通命局返回 None
+########## 特殊格局 ##########
+# 優先判斷專旺, 其次從強, 再判斷極弱從格, 普通命局返回 None
 def special_structure(four_pillars):
     dominant = dominant_structure(four_pillars)
     if dominant is not None:
@@ -357,10 +365,10 @@ def special_structure(four_pillars):
 
 
 ########## 喜忌判斷 ##########
-#普通身強  -> 喜洩, 耗, 剋 （偏強，極強）
-#普通身弱  -> 喜生, 扶    （偏弱，極弱）
+#普通身強  -> 喜洩, 耗, 剋 （偏強, 極強）
+#普通身弱  -> 喜生, 扶    （偏弱, 極弱）
 #從弱     -> 喜順從其主勢
-#從強/專旺 -> 喜生扶、忌逆勢
+#從強/專旺 -> 喜生扶, 忌逆勢
 #中和     -> 先不強行給單一喜忌
 def normal_favourable_relations(four_pillars):  # 只處理普通命局
     special = special_structure(four_pillars)
@@ -409,11 +417,11 @@ def favourable_relations(four_pillars):
 
 
 # 喜的作用具體五行
-# relation 0  → 扶 
-# relation 1  → 洩 
-# relation 2  → 耗 
-# relation -2 → 剋 
-# relation -1 → 生 
+# relation 0  → 扶
+# relation 1  → 洩
+# relation 2  → 耗
+# relation -2 → 剋
+# relation -1 → 生
 def favourable_elements(four_pillars):
     favours = favourable_relations(four_pillars)
     if favours is None:
