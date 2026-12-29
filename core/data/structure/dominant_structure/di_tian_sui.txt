@@ -1,0 +1,39 @@
+[follow_strength]
+印星 比劫 dominant
+日主 monthly_command
+財星 官殺 absent
+
+[follow_prosperity]
+比劫 dominant
+印星 support 日主
+官殺 control 日主 False
+
+[qu_zhi]
+日主 木
+木 complete_combination
+金 absent
+木 monthly_command
+
+[yan_shang]
+日主 火
+火 complete_combination
+水 absent
+火 monthly_command
+
+[jia_se]
+日主 土
+辰戌丑未 present
+木 absent
+土 monthly_command
+
+[cong_ge]
+日主 金
+金 complete_combination
+火 absent
+金 monthly_command
+
+[run_xia]
+日主 水
+水 complete_combination
+土 absent
+水 monthly_command

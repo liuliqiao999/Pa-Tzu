@@ -1,0 +1,40 @@
+[follow_strength]
+?
+
+[follow_prosperity]
+?
+
+[qu_zhi]
+日主 木
+木 complete_combination
+
+[qu_zhi_conditions]
+亥 present
+
+[yan_shang]
+日主 火
+寅午戌 complete_combination
+
+[yan_shang_conditions]
+寅 present
+
+[jia_se]
+日主 土
+辰戌丑未 month_branch
+
+[jia_se_conditions]
+木 ?
+
+[cong_ge]
+日主 金
+巳酉丑 complete_combination
+
+[cong_ge_conditions]
+火 ?
+
+[run_xia]
+日主 水
+水 complete_combination
+
+[run_xia_conditions]
+土 ?

@@ -1,0 +1,40 @@
+[follow_strength]
+?
+
+[follow_prosperity]
+?
+
+[qu_zhi]
+日主 木
+木 complete_combination
+
+[qu_zhi_exceptions]
+木 dominant 木 pure allow
+
+[yan_shang]
+日主 火
+火 complete_combination
+
+[yan_shang_exceptions]
+火 dominant 火 pure allow
+
+[jia_se]
+日主 土
+辰戌丑未 present
+
+[jia_se_exceptions]
+土 dominant 土 pure allow
+
+[cong_ge]
+日主 金
+金 complete_combination
+
+[cong_ge_exceptions]
+金 dominant 金 pure allow
+
+[run_xia]
+日主 水
+水 complete_combination
+
+[run_xia_exceptions]
+水 dominant 水 pure allow

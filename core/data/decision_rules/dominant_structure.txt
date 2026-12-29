@@ -1,0 +1,37 @@
+[strong]
+極弱 False
+偏弱 False
+中和 False
+偏強 True
+極強 True
+
+[dominant]
+mode group
+internal_scope 印星 比劫
+global_proportion >= 0.40
+internal_proportion >= 0.60
+dominance_margin >= 0.15
+within_group_proportion >= 0.60
+monthly_main_qi True
+human_command True
+visible True
+rooted True
+combined True
+
+[element_dominant]
+internal_scope 木 火 土 金 水
+global_proportion >= 0.40
+dominance_margin >= 0.15
+monthly_main_qi True
+human_command True
+visible True
+rooted True
+combined True
+
+[pure]
+competing_presence False
+effective_interference False
+
+[complete_combination]
+three_combine True
+three_meeting True

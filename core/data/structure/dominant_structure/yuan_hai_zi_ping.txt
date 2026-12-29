@@ -1,0 +1,27 @@
+[follow_strength]
+?
+
+[follow_prosperity]
+?
+
+[qu_zhi]
+日主 木
+木 complete_combination
+官殺 absent
+
+[yan_shang]
+日主 火
+火 complete_combination
+日主 strong
+
+[jia_se]
+日主 土
+辰戌丑未 present
+
+[cong_ge]
+日主 金
+金 complete_combination
+
+[run_xia]
+日主 水
+水 complete_combination

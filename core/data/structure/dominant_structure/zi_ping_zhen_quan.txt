@@ -1,0 +1,26 @@
+[follow_strength]
+?
+
+[follow_prosperity]
+?
+
+[qu_zhi]
+日主 木
+木 complete_combination
+寅卯辰 month_branch
+
+[qu_zhi_conditions]
+印星 visible
+木 pure
+
+[yan_shang]
+?
+
+[jia_se]
+?
+
+[cong_ge]
+?
+
+[run_xia]
+?
