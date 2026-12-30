@@ -1,0 +1,86 @@
+[follow_wealth_success_1]
+日主 unable_to_stand
+財星 dominant
+印星 比劫 absent
+
+[follow_wealth_defect_1]
+日主 weak
+財星 dominant
+比劫 present
+
+[follow_wealth_defect_2]
+日主 weak
+財星 dominant
+印星 present
+
+[follow_wealth_rescue_1]
+財星 dominant
+印星 present
+食神 support 財星
+財星 control 印星
+cause follow_wealth_defect_2
+adverse_action 印星 control 財星
+rescue_action 財星 control 印星
+
+[follow_wealth_rescue_2]
+財星 dominant
+比劫 present
+官殺 control 比劫
+cause follow_wealth_defect_1
+adverse_action 比劫 control 財星
+rescue_action 官殺 control 比劫
+
+[follow_officer_success_1]
+日主 unable_to_stand
+官殺 dominant
+印星 比劫 absent
+
+[follow_officer_defect_1]
+日主 weak
+官殺 dominant
+比劫 present
+
+[follow_officer_defect_2]
+日主 weak
+官殺 dominant
+印星 present
+
+[follow_officer_rescue_1]
+官殺 dominant
+比劫 present
+官殺 control 比劫
+cause follow_officer_defect_1
+adverse_action 比劫 control 官殺
+rescue_action 官殺 control 比劫
+
+[follow_officer_rescue_2]
+官殺 dominant
+印星 present
+食神 support 財星
+財星 control 印星
+cause follow_officer_defect_2
+adverse_action 印星 control 官殺
+rescue_action 財星 control 印星
+
+[follow_prosperity_success_1]
+比劫 dominant
+印星 support 日主
+官殺 control 日主 False
+
+[transformation_defect_1]
+日主 rooted
+
+[transformation_defect_2]
+印星 support 日主
+
+[transformation_defect_3]
+比劫 support 日主
+
+[transformation_defect_4]
+化神 insufficient
+
+[transformation_defect_5]
+化神 damaged True
+
+[transformation_rescue]
+?

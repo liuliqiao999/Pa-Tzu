@@ -1,0 +1,59 @@
+[qu_zhi_success_1]
+木 complete_combination
+官殺 absent
+
+[qu_zhi_failure_1]
+官殺 present
+
+[yan_shang_success_1]
+火 complete_combination
+日主 strong
+
+[yan_shang_defect_1]
+火 punishment_clash True
+limit evidence 刑沖對火局的破壞未明
+
+[jia_se_success_1]
+辰戌丑未 present
+水 present
+木 control 土 False
+
+[jia_se_defect_1]
+木 control 土
+
+[cong_ge_success_1]
+金 complete_combination
+金 punishment_clash False
+
+[cong_ge_defect_1]
+金 punishment_clash True
+limit evidence 刑沖對金局的破壞未明
+
+[cong_ge_defect_2]
+金 storage_damaged True
+
+[run_xia_success_1]
+水 complete_combination
+水 punishment_clash False
+
+[run_xia_defect_1]
+水 punishment_clash True
+limit evidence 刑沖對水局的破壞未明
+
+[run_xia_defect_2]
+土 control 水
+
+[qu_zhi_rescue]
+?
+
+[yan_shang_rescue]
+?
+
+[jia_se_rescue]
+?
+
+[cong_ge_rescue]
+?
+
+[run_xia_rescue]
+?

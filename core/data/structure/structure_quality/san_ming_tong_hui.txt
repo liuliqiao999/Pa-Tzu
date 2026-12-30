@@ -1,0 +1,112 @@
+[yan_shang_success_1]
+寅 present
+亥 present
+limit applicability 寅亥共存與成格的充分性未明
+
+[yan_shang_defect_1]
+火 prosperous
+亥 absent
+
+[yan_shang_defect_2]
+火 damaged True
+土 present
+
+[yan_shang_rescue_1]
+火 damaged True
+土 present
+木 control 土
+cause yan_shang_defect_2
+adverse_action 土 control 火
+rescue_action 木 control 土
+limit evidence 尚無土造成火受損的直接證據
+
+[cong_ge_success_1]
+火 occurrence_count >= 1
+火 occurrence_count <= 2
+
+[cong_ge_defect_1]
+火 excessive
+
+[cong_ge_defect_2]
+午 month_branch
+
+[run_xia_defect_1]
+卯 present
+
+[run_xia_defect_2]
+巳 present
+
+[run_xia_defect_3]
+水 punishment_clash True
+limit evidence 刑沖對水局的破壞未明
+
+[run_xia_defect_4]
+水 excessive
+土 absent
+
+[run_xia_rescue_1]
+水 excessive
+土 occurrence_count >= 1
+土 occurrence_count <= 2
+土 control 水
+cause run_xia_defect_4
+adverse_action 水 control ?
+rescue_action 土 control 水
+limit applicability 同一原局不能同時缺土且有土制水
+
+[run_xia_defect_5]
+土 control 水
+木 control 土
+limit semantics 土制水與木制土的作用次序未明
+
+[run_xia_rescue_2]
+土 control 水
+木 control 土
+金 control 木
+土 preserved
+cause run_xia_defect_5
+adverse_action 木 control 土
+rescue_action 金 control 木
+limit semantics 土制水的保留及干擾次序未明
+
+[jia_se_success_1]
+木 occurrence_count == 1
+
+[jia_se_success_2]
+辰未 month_branch
+巳午 present
+火 excessive False
+limit semantics 巳午是否須齊見未明
+
+[jia_se_defect_1]
+木 excessive
+
+[jia_se_defect_2]
+火 excessive
+
+[jia_se_defect_3]
+丑戌 month_branch
+金 heavy
+
+[jia_se_defect_4]
+金 weaken 土
+
+[qu_zhi_success_1]
+亥 present
+印星 present
+
+[qu_zhi_success_2]
+亥 absent
+卯 present
+金 土 present
+
+[qu_zhi_defect_1]
+亥 absent
+金 土 absent
+
+[qu_zhi_failure]
+?
+
+[qu_zhi_rescue]
+?
+

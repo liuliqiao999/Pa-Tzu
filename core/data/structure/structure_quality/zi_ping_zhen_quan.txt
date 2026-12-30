@@ -1,0 +1,381 @@
+[officer_success_1]
+財星 印星 present
+正官 damaged False
+
+[officer_failure_1]
+傷官 control 正官
+
+[officer_failure_2]
+正官 punishment_clash True
+limit evidence 刑沖是否損官未明
+
+[officer_defect_1]
+財星 present
+傷官 present
+
+[officer_defect_2]
+正官 visible
+正官 combined
+limit evidence 正官相合是否合絆未明
+
+[officer_rescue_1]
+傷官 control 正官
+印星 visible
+印星 control 傷官
+cause officer_failure_1
+adverse_action 傷官 control 正官
+rescue_action 印星 control 傷官
+
+[officer_rescue_2]
+正官 七殺 mixed
+七殺 combined_away
+cause ?
+adverse_action 七殺 control 正官
+rescue_action ?
+limit applicability 官殺共存未列對應的不利原因
+
+[officer_rescue_3]
+正官 punishment_clash True
+正官 punishment_clash_resolved
+cause officer_failure_2
+adverse_action ? control 正官
+rescue_action ?
+
+[wealth_success_1]
+財星 support 正官
+正官 prosperous
+
+[wealth_success_2]
+食神 support 財星
+日主 strong
+比劫 present
+
+[wealth_success_3]
+印星 visible
+財星 印星 compatible
+
+[wealth_failure_1]
+財星 light
+比劫 heavy
+
+[wealth_failure_2]
+七殺 visible
+
+[wealth_defect_1]
+財星 prosperous
+財星 support 正官
+傷官 control 正官
+
+[wealth_defect_2]
+財星 prosperous
+財星 support 正官
+正官 combined
+limit evidence 正官相合是否失用未明
+
+[wealth_rescue_1]
+比劫 control 財星
+食神 visible
+比劫 support 食神
+食神 support 財星
+cause wealth_failure_1
+adverse_action 比劫 control 財星
+rescue_action ?
+
+[wealth_rescue_2]
+比劫 control 財星
+財星 support 正官
+正官 control 比劫
+cause wealth_failure_1
+adverse_action 比劫 control 財星
+rescue_action 正官 control 比劫
+
+[wealth_rescue_3]
+七殺 present
+食神 control 七殺
+食神 support 財星
+cause wealth_failure_2
+adverse_action 七殺 control 財星
+rescue_action 食神 control 七殺
+
+[wealth_rescue_4]
+七殺 present
+七殺 combined_away
+財星 preserved
+cause wealth_failure_2
+adverse_action 七殺 control 財星
+rescue_action ?
+
+[resource_success_1]
+印星 light
+七殺 present
+
+[resource_success_2]
+正官 印星 present
+
+[resource_success_3]
+日主 prosperous
+印星 prosperous
+食傷 weaken 日主
+
+[resource_success_4]
+印星 excessive
+財星 visible
+財星 root_light
+
+[resource_failure_1]
+印星 light
+財星 present
+
+[resource_failure_2]
+日主 strong
+印星 heavy
+七殺 visible
+
+[resource_defect_1]
+食神 visible
+食神 weaken 日主
+財星 visible
+
+[resource_defect_2]
+七殺 visible
+七殺 support 印星
+財星 visible
+財星 control 印星
+七殺 preserved
+
+[resource_rescue_1]
+財星 control 印星
+劫財 control 財星
+cause resource_failure_1
+adverse_action 財星 control 印星
+rescue_action 劫財 control 財星
+
+[resource_rescue_2]
+財星 control 印星
+財星 combined_away
+印星 preserved
+cause resource_failure_1
+adverse_action 財星 control 印星
+rescue_action ?
+
+[food_god_success_1]
+食神 support 財星
+
+[food_god_success_2]
+七殺 present
+財星 absent
+印星 visible
+食神 abandon
+七殺 adopted
+
+[food_god_failure_1]
+偏印 present
+
+[food_god_failure_2]
+食神 support 財星
+七殺 visible
+
+[food_god_defect_1]
+七殺 印星 財星 present
+
+[food_god_rescue_1]
+偏印 control 食神
+食神 abandon
+七殺 adopted
+七殺 support 印星
+cause food_god_failure_1
+adverse_action 偏印 control 食神
+rescue_action ?
+
+[food_god_rescue_2]
+偏印 control 食神
+食神 support 財星
+財星 control 偏印
+cause food_god_failure_1
+adverse_action 偏印 control 食神
+rescue_action 財星 control 偏印
+
+[seven_killings_success_1]
+日主 strong
+七殺 controlled
+
+[seven_killings_failure_1]
+財星 present
+七殺 uncontrolled
+
+[seven_killings_defect_1]
+食神 control 七殺
+印星 present
+
+[seven_killings_rescue_1]
+食神 control 七殺
+印星 control 食神
+財星 control 印星
+食神 preserved
+cause seven_killings_defect_1
+adverse_action 印星 control 食神
+rescue_action 財星 control 印星
+limit semantics 食神所保留的作用及干擾次序未明
+
+[hurting_officer_success_1]
+傷官 support 財星
+
+[hurting_officer_success_2]
+傷官 prosperous
+印星 rooted
+印星 control 傷官
+
+[hurting_officer_success_3]
+傷官 prosperous
+日主 weak
+七殺 印星 visible
+
+[hurting_officer_success_4]
+七殺 present
+財星 absent
+
+[hurting_officer_failure_1]
+金水傷官 False
+正官 present
+
+[hurting_officer_failure_2]
+傷官 support 財星
+七殺 present
+日主 light
+
+[hurting_officer_failure_3]
+印星 control 傷官
+傷官 light
+日主 prosperous
+
+[hurting_officer_defect_1]
+傷官 support 財星
+財星 combined
+limit evidence 財星相合是否失用未明
+
+[hurting_officer_defect_2]
+印星 control 傷官
+印星 damaged True
+
+[hurting_officer_rescue_1]
+傷官 support 財星
+七殺 visible
+七殺 combined_away
+cause hurting_officer_failure_2
+adverse_action 七殺 control 日主
+rescue_action ?
+
+[yang_ren_success_1]
+官殺 visible
+財星 印星 visible
+傷官 absent
+
+[yang_ren_failure_1]
+官殺 absent
+
+[yang_ren_defect_1]
+正官 visible
+傷官 control 正官
+
+[yang_ren_defect_2]
+七殺 visible
+七殺 combined
+limit evidence 七殺相合是否失用未明
+
+[yang_ren_rescue_1]
+官殺 adopted
+食傷 present
+印星 heavy
+印星 control 食傷
+官殺 preserved
+cause yang_ren_defect_1
+adverse_action 傷官 control 正官
+rescue_action 印星 control 食傷
+
+[jian_lu_yue_jie_success_1]
+正官 visible
+財星 印星 present
+
+[jian_lu_yue_jie_success_2]
+財星 visible
+食傷 present
+
+[jian_lu_yue_jie_success_3]
+七殺 visible
+七殺 controlled
+
+[jian_lu_yue_jie_failure_1]
+財星 正官 absent
+七殺 印星 visible
+
+[jian_lu_yue_jie_defect_1]
+正官 visible
+傷官 present
+
+[jian_lu_yue_jie_defect_2]
+財星 visible
+七殺 present
+
+[jian_lu_yue_jie_rescue_1]
+正官 adopted
+傷官 present
+傷官 combined_away
+cause jian_lu_yue_jie_defect_1
+adverse_action 傷官 control 正官
+rescue_action ?
+
+[jian_lu_yue_jie_rescue_2]
+財星 adopted
+七殺 present
+七殺 combined_away
+cause jian_lu_yue_jie_defect_2
+adverse_action 七殺 control 財星
+rescue_action ?
+
+[following_weak_success]
+?
+
+[following_weak_failure]
+?
+
+[following_weak_defect]
+?
+
+[following_weak_rescue]
+?
+
+[following_strong_success]
+?
+
+[following_strong_failure]
+?
+
+[following_strong_defect]
+?
+
+[following_strong_rescue]
+?
+
+[dominant_success]
+?
+
+[dominant_failure]
+?
+
+[dominant_defect]
+?
+
+[dominant_rescue]
+?
+
+[transformation_success]
+?
+
+[transformation_failure]
+?
+
+[transformation_defect]
+?
+
+[transformation_rescue]
+?

@@ -1,0 +1,27 @@
+[default]
+system = zi_ping_zhen_quan
+
+[zi_ping_zhen_quan]
+name = 子平真詮
+source = 子平真詮
+file = zi_ping_zhen_quan.txt
+
+[xu_le_wu]
+name = 徐樂吾評註
+source = 子平真詮評註
+file = xu_le_wu.txt
+
+[san_ming_tong_hui]
+name = 三命通會
+source = 三命通會
+file = san_ming_tong_hui.txt
+
+[di_tian_sui]
+name = 滴天髓闡微
+source = 滴天髓闡微
+file = di_tian_sui.txt
+
+[yuan_hai_zi_ping]
+name = 淵海子平
+source = 淵海子平
+file = yuan_hai_zi_ping.txt

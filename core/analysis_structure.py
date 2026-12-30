@@ -1250,6 +1250,10 @@ def resolve_structure(candidates, decisions, coverage):
 
 # 每一類的結構引用只在本類工程索引內查找, 有效作用引用則共用同一快照
 def analyse_structure(four_pillars, structure_system = None, birth_datetime = None, command_system = None):
+    return _structure_output(*_unified_analysis(four_pillars, structure_system, birth_datetime, command_system))
+
+
+def _unified_analysis(four_pillars, structure_system, birth_datetime, command_system):
     system = structure_rules._resolve_unified_structure_system(structure_system)
     natal = {p: four_pillars[p] for p in constant.natal_pillars}
     features, shared = structure_rules.collect_unified_structure_features(natal, birth_datetime, command_system)
@@ -1277,4 +1281,274 @@ def analyse_structure(four_pillars, structure_system = None, birth_datetime = No
             evidence[name], literature[name], candidates[name], decisions[name] = analyse(system, features, model, *args, metadata = source["文獻資訊"])
         coverage[name] = {"文獻狀態": source["文獻狀態"], "覆蓋受限": decisions[name]["文獻覆蓋受限"]}
     resolution = resolve_structure(candidates, decisions, coverage)
-    return _structure_output(features, model, evidence, literature, candidates, resolution)
+    return features, model, evidence, literature, candidates, resolution
+
+
+########## /////----------格局成敗、帶忌及救應----------///// ##########
+_quality_scopes = {name: (section,) for name, section in structure_rules.quality_ordinary.items()}
+_quality_scopes.update({name: (sections[0][0], "following_weak") for name, _, sections in _following_candidates})
+_quality_scopes.update({
+    name: (section, "dominant" if subject in constant.five_elements else "following_strong")
+    for section, (name, subject) in structure_rules.dominant_structures.items()
+})
+_quality_scopes.update({
+    pair + "化" + rules.stem_five_element(*pair): (section, "transformation")
+    for section, pair in structure_rules.transformation_structures.items()
+})
+
+
+# 同一原作用僅在救應及追溯原因時查干擾前快照, 常規匹配始終保留干擾後結果
+def _quality_before(path, original, index):
+    states = []
+    for row in path["條件"]:
+        key = row["工程依據"]
+        if key == original and row["原始規則"][-1] != "False":
+            states.append(index[key]["干擾前"])
+        else:
+            states.append(row["條件成立"])
+    return rule_matcher.logical_and(states) if states else None
+
+
+# 元資料只定位普通條件已查詢的作用。沒有相符證據時不以宣告補足事實
+def _quality_action_ref(field, action, rows, reasons):
+    source, kind, target = action
+    if kind is None:
+        reasons.append(field + " 未指定")
+        return None
+    if kind in structure_rules._quality_pending_actions:
+        reasons.append(field + " 模型尚未支援 " + kind)
+        return None
+    if not isinstance(source, str) or not isinstance(target, str):
+        reasons.append(field + " 作用主體未明")
+        return None
+    for row in rows:
+        key = row["工程依據"]
+        if key[:3] == (kind, source, target) and row["原始規則"][-1] != "False":
+            return key
+    reasons.append(field + " 缺少相符的作用條件")
+    return None
+
+
+# 原因節須能定位不利來源。受損主體可由本候選補足, 仍須有原作用及實際柱位
+def _quality_target(source, target, affected, candidate, original, rescue, reasons):
+    if source not in affected:
+        return False
+    if target not in affected:
+        roles = (candidate["格局候選"], candidate.get("十神組別"), candidate.get("主勢對象"), candidate.get("化神"))
+        if target not in roles:
+            return False
+        if not original["來源柱位"] or not original["目標柱位"]:
+            reasons.append("缺少候選主體的原作用柱位")
+            return None
+    if rescue["目標"] == structure_rules._god_groups.get(original["來源"]):
+        reasons.append("組別受制不足以定位具體十神")
+        return None
+    if rescue["目標"] != original["來源"]:
+        return False
+    if not set(rescue["目標柱位"]).intersection(original["來源柱位"]):
+        reasons.append("缺少救應目標與原作用來源的共同柱位")
+        return None
+    return True
+
+
+def _quality_rescue(section, paths, model, candidate):
+    path = paths[section]
+    metadata = path["元資料"]
+    cause = metadata.get("cause", (None, None))[1]
+
+    def resolve(field):
+        value = metadata.get(field, (None, None))[1]
+        if value is None:
+            return None, None, None
+        start, end = model.resolve_subjects(value[::2], candidate)
+        return start, value[1], end
+
+    adverse, aid = resolve("adverse_action"), resolve("rescue_action")
+    source, _, target = adverse
+    refs = tuple(row["工程依據"] for row in path["條件"] if row["原始規則"][-1] != "False")
+    adverse_rows = paths.get(cause, {}).get("條件", ())
+    affected = {s for row in adverse_rows for s in row["實際主體"]}
+    reasons = [] if adverse_rows else ["救應原因未指定或未明"]
+    original = _quality_action_ref("adverse_action", adverse, (*adverse_rows, *path["條件"]), reasons)
+    rescue = _quality_action_ref("rescue_action", aid, path["條件"], reasons)
+    before = after = present = effective = suppressed = matched = blocking = None
+    original_ref = rescue_ref = None
+    if original is not None:
+        action = model.index[original]
+        before, after = action["干擾前"], action["干擾後"]
+        original_ref = action["作用依據"]
+    if rescue is not None:
+        action = model.index[rescue]
+        present, effective = action["客觀作用"], action["干擾後"]
+        rescue_ref = action["作用依據"]
+        if adverse_rows and original_ref:
+            original_action = model.model._evaluate(*original_ref[1:])
+            rescue_action = model.model._evaluate(*rescue_ref[1:])
+            matched = _quality_target(source, target, affected, candidate, original_action, rescue_action, reasons)
+            if matched is True:
+                # 須由指定救應來源通過同一條原作用的干擾門檻, 不接受其他來源代替
+                interference = original_action["干擾依據"]
+                blocking = next((row["干擾門檻成立"] for row in interference["干擾來源"] if row["來源"] == rescue_ref[-2] and row["剋制依據"]["規則分類"] == rescue_ref[1]), None)
+                if blocking is None:
+                    reasons.append("缺少該救應作用抑制原作用的干擾證據")
+                suppressed = rule_matcher.logical_and((before, rule_matcher.logical_not(after), blocking))
+    reason = _quality_before(paths[cause], original, model.index) if adverse_rows else None
+    if reason is True and paths[cause].get("覆蓋限制"):
+        reason = None
+    facts = {
+        "original_adverse_action": rule_matcher.logical_and((reason, before)),
+        "rescue_action_present": present, "effective_rescue": effective,
+        "target_match": matched, "adverse_action_suppressed": suppressed
+    }
+    trace = structure_rules._quality_check("rescue", facts)
+    conditions = _quality_before(path, original, model.index)
+    result = rule_matcher.logical_and((conditions, trace["判定結果"]))
+    if path["覆蓋限制"]:
+        reasons.append(path["覆蓋限制"])
+        if result is True:
+            result = None
+    participants = tuple(dict.fromkeys(s for row in (*adverse_rows, *path["條件"]) for s in row["實際主體"] if s in structure_rules._quality_subjects))
+    trace.update(
+        原因章節 = cause, 作用來源 = source, 受損主體 = target, 救應來源 = aid[0],
+        受損主體依據 = "原因章節" if target in affected else ("候選格局" if matched is True else None),
+        位置引用 = participants, 指定來源干擾達標 = blocking,
+        原因條件引用 = tuple(row["工程依據"] for row in adverse_rows), 救應條件引用 = refs,
+        原有作用證據 = original_ref, 救應作用證據 = rescue_ref, 原因干擾前 = reason,
+        干擾前 = before, 干擾後 = after, 救應條件 = conditions, 救應成立 = result,
+        未明原因 = tuple(reasons) + trace["缺失字段"] + (("救應文獻條件未明",) if conditions is None else ())
+    )
+    for name in participants:
+        model.locations(name)
+    return trace
+
+
+def _quality_paths(metadata, sections, candidate, model, scope):
+    paths = {}
+    for section, rows in sections.items():
+        if rows[0][1] == ("?",):
+            paths[section] = {"文獻狀態": "未明", "規則行號": rows[0][0], "條件": [], "文獻裁決": None}
+            continue
+        conditions = [model.match(number, values, candidate, scope) for number, values in rows]
+        raw = rule_matcher.logical_and(row["條件成立"] for row in conditions)
+        meta = metadata[section].copy()
+        kind, limit = meta.get("limit", (None, (None, None)))[1]
+        result = None if limit and raw is True else raw
+        paths[section] = {"文獻狀態": "有記錄", "條件": conditions, "工程匹配": raw, "元資料": meta, "限制分類": kind, "覆蓋限制": limit, "文獻裁決": result}
+    for section, path in paths.items():
+        if structure_rules._quality_section(section)[1] == "rescue" and path["條件"]:
+            trace = _quality_rescue(section, paths, model, candidate)
+            path.update(救應依據 = trace, 文獻裁決 = trace["救應成立"])
+    return paths
+
+
+# 單一格局範圍內各路徑取 OR。逐因保留已解除、未解除、尚待確認的項目
+def _resolve_quality_paths(paths):
+    groups = {kind: [] for kind in structure_rules.quality_categories}
+    links = {}
+    for section, path in paths.items():
+        kind = structure_rules._quality_section(section)[1]
+        groups[kind].append(section)
+        rescue = path.get("救應依據")
+        if rescue and rescue["原因章節"] in paths:
+            links.setdefault(rescue["原因章節"], []).append(section)
+    raw = {kind: rule_matcher.logical_or(paths[s]["文獻裁決"] for s in names) if names else None for kind, names in groups.items()}
+    remaining = {"failure": [], "defect": []}
+    released, pending, uncertain = [], [], []
+    for kind in remaining:
+        for section in groups[kind]:
+            path = paths[section]
+            rescues = links.get(section, ())
+            rescued = rule_matcher.logical_or(paths[s]["文獻裁決"] for s in rescues)
+            if rescued is True:
+                released.append(section)
+            elif path["文獻裁決"] is True:
+                remaining[kind].append(section)
+                if rescued is None:
+                    uncertain.append(section)
+            elif path["文獻裁決"] is None:
+                pending.append(section)
+    failure, defect = remaining.values()
+    success = raw["success"] is True
+    missing = tuple(kind for kind, names in groups.items() if not names)
+    status = "未明"
+    if failure and any(s not in uncertain for s in failure):
+        status = "成敗並見" if success else "破格"
+    elif released and not failure and not defect and not pending and "failure" not in missing and "defect" not in missing:
+        status = "破格有救" if any(s in groups["failure"] for s in released) else "帶忌有救"
+    elif success and raw["failure"] is False and not pending and not uncertain and "defect" not in missing:
+        status = "成格帶忌" if defect else "成格"
+    return {
+        "原始裁決": raw, "缺少類別": missing, "未明路徑": tuple(s for s, row in paths.items() if row["文獻裁決"] is None),
+        "救應對應": links, "已解除原因": tuple(released), "未解除破格": tuple(failure), "未解除帶忌": tuple(defect),
+        "待定原因": tuple(pending), "救應未明原因": tuple(uncertain), "條件性狀態": status,
+        "裁決範圍": "僅限本體系已列路徑, 不排除未載原因"
+    }
+
+
+def _quality_literature(system, candidates, model, selected):
+    path = structure_rules.structure_quality_path
+    source = structure_rules._structure_source(path, system, structure_rules._load_structure_quality)
+    rules_by_scope = {}
+    individual = {"dominant", "transformation", "following_weak", "following_strong"}
+    if source["文獻狀態"] == "有記錄":
+        records, metadata = structure_rules._load_structure_quality(system)
+        if not records:
+            source["文獻狀態"] = "空文件"
+        for section, rows in records.items():
+            scope, _ = structure_rules._quality_section(section)
+            rules_by_scope.setdefault(scope, {})[section] = rows
+            # 正偏同用一節時, 指定具體十神的受損主體只能由相應候選補足
+            adverse = metadata[section].get("adverse_action", (None, None))[1]
+            if adverse and structure_rules.quality_ordinary.get(structure_rules._god_groups.get(adverse[2])) == scope:
+                individual.add(scope)
+    # 不含動態主體的同一組文獻只匹配一次, 如正偏財及建祿月劫
+    scopes = {}
+    for items in candidates.values():
+        for name, candidate in items.items():
+            refs = []
+            for scope in _quality_scopes.get(name, ()):
+                sections = rules_by_scope.get(scope)
+                if not sections:
+                    continue
+                key = (scope, name if scope in individual else None)
+                if key not in scopes:
+                    paths = _quality_paths(metadata, sections, candidate, model, key)
+                    scopes[key] = {"章節": paths, **_resolve_quality_paths(paths)}
+                refs.append(key)
+            state = scopes[refs[0]]["條件性狀態"] if len(refs) == 1 else "未明"
+            candidate["格局狀態依據"] = tuple(refs)
+            limit = None
+            if len(refs) > 1:
+                limit = "格局類別與具體格局的規則適用關係未明"
+            elif not refs:
+                limit = "未覆蓋格局"
+            elif state == "未明":
+                limit = "文獻覆蓋或條件不足以裁決"
+            candidate["狀態限制"] = limit
+            candidate["條件性狀態"] = state
+            candidate["確認"] = selected == name and candidate["候選裁決"] is True
+    return dict(source, 規則版本 = system, 格局裁決 = scopes)
+
+
+def analyse_structure_quality(four_pillars, structure_system = None, birth_datetime = None, command_system = None):
+    if structure_system is None:
+        structure_system = structure_rules.get_default_structure_quality_system()
+    features, model, evidence, literature, candidates, resolution = _unified_analysis(four_pillars, structure_system, birth_datetime, command_system)
+    structure_rules._quality_relations(four_pillars, features)
+    quality = structure_rules.StructureQualityModel(features, model, evidence)
+    selected = resolution["最終格局"]
+    book = _quality_literature(structure_system, candidates, quality, selected)
+    literature["格局狀態"] = book
+    confirmed = next((item for items in candidates.values() for item in items.values() if item["確認"]), None)
+    resolution.update(
+        格局狀態 = confirmed["條件性狀態"] if confirmed else "未明",
+        格局狀態依據 = confirmed["格局狀態依據"] if confirmed else (),
+        狀態限制 = confirmed["狀態限制"] if confirmed else "未確認唯一格局",
+        狀態裁決範圍 = "僅限所選文獻的已評估路徑, 轉譯稿待校勘"
+    )
+    result = _structure_output(features, model, evidence, literature, candidates, resolution)
+    result["工程證據"]["格局狀態"] = {
+        "規則檔案": structure_rules._quality_decision_source, "參數": quality.parameters,
+        "條件索引": quality.index, "主體位置": quality.positions, "藏干原始力量": quality.hidden
+    }
+    return result

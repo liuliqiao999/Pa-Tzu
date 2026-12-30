@@ -98,7 +98,7 @@ def iter_section_rows(file_path, names = None, label = None):
 
 
 # 工程檔共用欄位驗證, 每節須完整且每個鍵只出現一次, 保存原始行號
-def _read_decision_sections(file_path, section_fields, limits, allow_unknown = False, pair_section = None, text_fields = (), set_fields = ()):
+def _read_decision_sections(file_path, section_fields, limits, allow_unknown = False, pair_section = None, text_fields = (), set_fields = (), interval_fields = ()):
     states = {"True": True, "False": False}
     if allow_unknown:
         states["?"] = None
@@ -139,6 +139,11 @@ def _read_decision_sections(file_path, section_fields, limits, allow_unknown = F
             if not 0 <= threshold <= maximum:
                 raise ValueError(f"{location}: Threshold outside [0, {maximum}]: {value}")
             expected = (comparison, threshold)
+            # 區間的上下界可同名, 仍須逐項檢查重複及缺漏
+            if (section, key) in interval_fields:
+                if comparison not in ("<", "<=", ">", ">="):
+                    raise ValueError(f"{location}: Invalid interval comparison: {comparison}")
+                key = (key, "lower" if comparison.startswith(">") else "upper")
         else:
             try:
                 if section == pair_section:

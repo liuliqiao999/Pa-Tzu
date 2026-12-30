@@ -1929,8 +1929,11 @@ def _following_dominant_checks(parameters, facts):
     def matches(name):
         return rule_matcher.match_condition(facts[name], "==", parameters[name][1])
 
-    structural = rule_matcher.logical_or((matches("monthly_main_qi"), matches("human_command"), rule_matcher.logical_and((matches("visible"), matches("rooted"))), matches("combined")))
-    return numeric, structural
+    return numeric, _structural_support(matches)
+
+
+def _structural_support(matches):
+    return rule_matcher.logical_or((matches("monthly_main_qi"), matches("human_command"), rule_matcher.logical_and((matches("visible"), matches("rooted"))), matches("combined")))
 
 
 # 同一層級計算主體 J, 內部範圍 S 及競爭集合 C; 缺少成員時只保留仍有依據的量
@@ -1998,7 +2001,7 @@ def _following_dominant_metrics(data, subjects, scope):
     except ValueError as error:
         # 保留原始例外與參數, 另列文獻主體, 設定和展開後的同層範圍
         if hasattr(error, "add_note"):
-            error.add_note(f"{_following_decision_source} [dominant] internal_scope={scope}, J={subjects}, S={members}")
+            error.add_note(f"{_following_decision_source} [dominant] internal_scope = {scope}, J = {subjects}, S = {members}")
         raise
 
 
@@ -2426,7 +2429,7 @@ def _dominant_structure_item(subject, features, model, decisions, combination = 
     if isinstance(subject, tuple):
         facts = {"global_proportion": metrics["P_J"], "internal_proportion": metrics["Q_J"], "D_max": metrics["D_max"], "D_rest": metrics["D_rest"], "HHI": metrics["HHI"], "Entropy": metrics["Entropy"]}
         trace = _dominant_trace(section, {}, facts)
-        trace.update(主勢模式 = "joint", 數值主勢 = None, 結構支持 = None, 判定結果 = None, 未明原因 = "聯合主勢尚無獨立門檻")
+        trace.update(主勢模式 = "joint", 數值主勢 = None, 結構支持 = None, 判定結果 = None, 未明原因 = "聯合主勢的判定標準尚未建立")
         item["覆蓋限制"] = trace["未明原因"]
     else:
         group = features["五行組別"].get(subject, subject)
@@ -2644,7 +2647,7 @@ def _transformation_intervening(stem, pair, features, combination, parameters):
 
 def _undefined_transformation(section, decisions):
     line, result = decisions[section]["?"]
-    return {"規則檔案": _transformation_decision_source, "規則分類": section, "規則行號": line, "原始標記": ("?",), "判定結果": result, "未明原因": "工程標準未定義"}
+    return {"規則檔案": _transformation_decision_source, "規則分類": section, "規則行號": line, "原始標記": ("?",), "判定結果": result, "未明原因": "工程判定標準尚未建立"}
 
 
 def _transformation_condition(values, features, model, decisions, combinations, dominance):
@@ -2894,6 +2897,10 @@ def collect_structure_analysis(four_pillars, command_results = None, structure_s
 ########## /////----------規則緩存管理----------///// ##########
 # 清除所有格局規則緩存
 def clear_structure_rules_cache():
+    _quality_section.cache_clear()
+    _quality_condition.cache_clear()
+    _load_structure_quality.cache_clear()
+    _load_quality_decisions.cache_clear()
     _ten_god.cache_clear()
     _load_transformation_decisions.cache_clear()
     _load_transformation_structure.cache_clear()
@@ -2934,3 +2941,501 @@ def _resolve_unified_structure_system(structure_system):
     if not any(structure_system in rule_loader.get_rule_systems(path) for path in paths):
         raise ValueError(f"Invalid rule system: {structure_system}")
     return structure_system
+
+
+########## /////----------格局成敗文獻及工程參數----------///// ##########
+structure_quality_path = structure_data_path / "structure_quality"
+_quality_decision_source = "decision_rules/structure_quality.txt"
+structure_quality_decision_file = structure_data_path.parent / _quality_decision_source
+quality_categories = ("success", "failure", "defect", "rescue")
+quality_ordinary = {
+    "正官": "officer", "七殺": "seven_killings", "食神": "food_god", "傷官": "hurting_officer",
+    "正財": "wealth", "偏財": "wealth", "財星": "wealth", "正印": "resource", "偏印": "resource",
+    "印星": "resource", "陽刃": "yang_ren", "建祿": "jian_lu_yue_jie", "月劫": "jian_lu_yue_jie"
+}
+_quality_ids = {
+    *quality_ordinary.values(), *dominant_structures, *transformation_structures,
+    "follow_wealth", "follow_officer", "follow_output", "follow_tendency",
+    "following_weak", "following_strong", "dominant", "transformation"
+}
+_quality_fields = {
+    **{name: ("global_proportion",) for name in ("insufficient", "light", "heavy", "excessive")},
+    "prosperous": ("global_proportion", "monthly_main_qi", "human_command", "visible", "rooted", "combined"),
+    "root_light": (("root_proportion", "lower"), ("root_proportion", "upper")),
+    "day_master_light": tuple(constant.strength), "day_master_prosperous": tuple(constant.strength),
+    "controlled": ("effective_control",), "uncontrolled": ("effective_control",),
+    "mixed": ("all_subjects_present",),
+    "compatible": ("forward_control", "reverse_control", "effective_interference"),
+    "damaged": ("effective_control", "effective_interference", "structural_damage"),
+    "punishment_clash": ("relation_present", "subject_involved"),
+    "punishment_clash_resolved": ("relation_present", "subject_involved", "rescue_present", "effective_rescue", "original_damage"),
+    "combined_away": ("combination_present", "subject_involved", "original_action_suppressed"),
+    "storage_damaged": ("storage_present", "storage_involved", "structural_damage"),
+    "preserved": ("original_action_present", "effective_action"),
+    "rescue": ("original_adverse_action", "rescue_action_present", "effective_rescue", "target_match", "adverse_action_suppressed")
+}
+
+
+@lru_cache(maxsize = 1)
+def _load_quality_decisions():
+    sections = _read_decision_sections(structure_quality_decision_file, _quality_fields, {"global_proportion": 1, "root_proportion": 1}, interval_fields = (("root_light", "root_proportion"),))
+    bounds = sections["root_light"]
+    low, high = (bounds[key][1] for key in _quality_fields["root_light"])
+    if low[1] >= high[1]:
+        raise ValueError(f"{structure_quality_decision_file}: Invalid root_light interval")
+    return sections
+
+
+def get_structure_quality_decisions():
+    return _copy_evidence(_load_quality_decisions())
+
+
+def get_default_structure_quality_system():
+    return rule_loader.get_default_rule_system(structure_quality_path)
+
+
+def get_structure_quality_systems():
+    return rule_loader.get_rule_systems(structure_quality_path)
+
+
+def get_structure_quality_metadata(structure_system = None):
+    return rule_loader.get_rule_metadata(structure_quality_path, structure_system)
+
+
+@lru_cache(maxsize = 512)
+def _quality_section(section):
+    name, _, suffix = section.rpartition("_")
+    if suffix.isascii() and suffix.isdecimal() and not suffix.startswith("0"):
+        name, _, suffix = name.rpartition("_")
+    if name not in _quality_ids or suffix not in quality_categories:
+        raise ValueError(f"Invalid structure quality section: {section}")
+    return name, suffix
+
+
+_quality_subjects = frozenset((*constant.ten_gods, *constant.ten_god_groups, *constant.five_elements, "日主", "主勢", "化神"))
+_quality_single = {
+    "insufficient", "light", "heavy", "excessive", "prosperous", "root_light", "rooted",
+    "controlled", "uncontrolled", "damaged", "punishment_clash", "punishment_clash_resolved",
+    "combined", "combined_away", "storage_damaged", "preserved", "abandon", "adopted",
+    "dominant", "pure", "monthly_command", "complete_combination"
+}
+
+
+# 只接受轉譯稿使用的句式; 計數範圍不從比較符或主體猜測
+@lru_cache(maxsize = 512)
+def _quality_condition(values):
+    if values == ("金水傷官", "False") or values == ("金水傷官", "True"):
+        return (), "金水傷官", "==", values[-1] == "True"
+    subject = values[0]
+    if len(values) == 4 and values[1] == "occurrence_count":
+        if (subject in _quality_subjects or _branch_subject(subject)) and values[2] in rule_matcher.numeric_operators and values[3].isascii() and values[3].isdecimal():
+            return (subject,), values[1], values[2], int(values[3])
+        raise ValueError("Invalid occurrence_count")
+    expected = True
+    if values[-1] in ("True", "False"):
+        expected = values[-1] == "True"
+        values = values[:-1]
+    if len(values) < 2:
+        raise ValueError("Missing quality condition")
+    if len(values) == 3 and values[1] in _action_directions:
+        subjects, condition = values[::2], values[1]
+        valid = all(s in _quality_subjects for s in subjects)
+    else:
+        subjects, condition = values[:-1], values[-1]
+        valid = all(s in _quality_subjects for s in subjects)
+        if condition in ("present", "absent", "visible"):
+            valid = valid or (condition != "visible" and all(_branch_subject(s) for s in subjects))
+        elif condition == "month_branch":
+            valid = len(subjects) == 1 and _branch_subject(subject)
+        elif condition in ("compatible", "mixed"):
+            valid = valid and len(subjects) == 2
+        elif condition in ("weak", "strong", "unable_to_stand"):
+            valid = subjects == ("日主",)
+        else:
+            valid = valid and len(subjects) == 1 and condition in _quality_single
+    if not valid or len(set(subjects)) != len(subjects):
+        raise ValueError("Invalid quality subject or condition")
+    return subjects, condition, "==", expected
+
+
+# 元資料放在一般條件之後, 可省略, 不參與節內 AND; 前三欄限救應節使用
+# cause 同書同格的破格或帶忌節名; 兩個 action 依次填來源, 作用類型, 目標
+# 整欄或個別主體未明用 ?; 最後的 limit 依次填分類及說明
+# applicability 為適用範圍, semantics 為語義, evidence 為該節缺少的證據
+# 通用模型尚未支援的作用由工程層回報, 不寫成個別文獻的限制
+_quality_metadata_fields = ("cause", "adverse_action", "rescue_action", "limit")
+_quality_pending_actions = ("combined_away", "mediation", "punishment_clash_resolved")
+
+
+def _quality_metadata_value(section, key, values):
+    scope, category = _quality_section(section)
+    if key == "limit":
+        if len(values) < 2 or values[0] not in ("applicability", "semantics", "evidence"):
+            raise ValueError("Invalid quality limit")
+        return values[0], " ".join(values[1:])
+    if category != "rescue":
+        raise ValueError("Rescue metadata outside rescue section")
+    if values == ("?",):
+        return None
+    if key == "cause":
+        if len(values) != 1:
+            raise ValueError("Invalid cause")
+        other, kind = _quality_section(values[0])
+        # 僅允許救應節單向指向原因節, 因而不能自引或成環
+        if other != scope or kind not in ("failure", "defect"):
+            raise ValueError("Invalid cause scope or category")
+        return values[0]
+    if len(values) != 3:
+        raise ValueError("Invalid action fields")
+    source, action, target = values
+    if action not in _action_directions and action not in _quality_pending_actions:
+        raise ValueError("Invalid action type")
+    if any(s != "?" and s not in _quality_subjects for s in (source, target)) or source == target != "?":
+        raise ValueError("Invalid action subject")
+    return (None if source == "?" else source, action, None if target == "?" else target)
+
+
+@lru_cache(maxsize = None)
+def _load_structure_quality(system):
+    path = rule_loader.get_rule_file(structure_quality_path, system)
+    sections, metadata = {}, {}
+    for number, section, line, fields in rule_loader.iter_section_rows(path):
+        try:
+            if fields is None:
+                _quality_section(section)
+                if section in sections:
+                    raise ValueError("Duplicate section")
+                sections[section] = []
+                metadata[section] = {}
+                continue
+            if section is None:
+                raise ValueError("Missing section")
+            rows = sections[section]
+            values = tuple(fields)
+            key = fields[0]
+            meta = metadata[section]
+            if key in _quality_metadata_fields:
+                if key in meta:
+                    raise ValueError("Duplicate quality metadata")
+                if not rows or rows[0][1] == ("?",):
+                    raise ValueError("Missing quality conditions")
+                meta[key] = (number, _quality_metadata_value(section, key, values[1:]))
+                continue
+            if meta:
+                raise ValueError("Condition after quality metadata")
+            if rows and (values == ("?",) or rows[0][1] == ("?",)):
+                raise ValueError("Mixed ? and conditions")
+            if values != ("?",):
+                _quality_condition(values)
+            rows.append((number, values))
+        except ValueError as error:
+            raise ValueError(f"{path}, line {number}: {error}: {line}") from error
+    for section, rows in sections.items():
+        if not rows:
+            raise ValueError(f"{path}: Empty section: {section}")
+        number, cause = metadata[section].get("cause", (None, None))
+        if cause is not None and cause not in sections:
+            raise ValueError(f"{path}, line {number}: Missing cause in this book: {cause}")
+    return {section: tuple(rows) for section, rows in sections.items()}, metadata
+
+
+def get_structure_quality_rules(structure_system = None):
+    system = rule_loader.resolve_rule_system(structure_quality_path, structure_system)
+    return _load_structure_quality(system)[0].copy()
+
+
+def get_structure_quality_section(section, structure_system = None):
+    _quality_section(section)
+    system = rule_loader.resolve_rule_system(structure_quality_path, structure_system)
+    sections, metadata = _load_structure_quality(system)
+    result = _structure_section(system, section, sections.get(section))
+    result["元資料"] = metadata.get(section, {}).copy()
+    return result
+
+
+########## /////----------格局狀態的原局依據----------///// ##########
+def _quality_check(section, facts):
+    parameters = _load_quality_decisions()[section]
+    checks = {}
+    for key, (_, expected) in parameters.items():
+        value = facts[key[0] if isinstance(key, tuple) else key]
+        comparison = expected if isinstance(expected, tuple) else ("==", expected)
+        checks[key] = rule_matcher.match_condition(value, *comparison)
+    if section == "prosperous":
+        result = rule_matcher.logical_and((checks["global_proportion"], _structural_support(checks.__getitem__)))
+    elif section == "damaged":
+        result = rule_matcher.logical_or(checks.values())
+    else:
+        result = rule_matcher.logical_and(checks.values())
+    return {"規則分類": section, "實際值": facts, "條件結果": checks, "判定結果": result, "缺失字段": tuple(name for name, value in facts.items() if value is None)}
+
+
+# 只從具體十神逐一取回該支的原始根氣, 不重算位置權重, 也不再加計組別
+def _quality_hidden_strengths(features):
+    weights = dict.fromkeys(constant.ten_gods, 0)
+    seen = set()
+    for god in weights:
+        rows = features["十神依據"][god].get("藏干來源")
+        if rows is None:
+            return None
+        for row in rows:
+            pos = constant.natal_pillars.index(row["柱位"])
+            roots = row.get("根氣")
+            key = (pos, constant.stems_elements(row["藏干"]))
+            if key in seen or not roots or pos >= len(roots) or not roots[pos]:
+                return None
+            seen.add(key)
+            weights[god] += roots[pos]
+    if len(seen) != sum(len(constant.hidden_stems(b)) for b in features["四支"]):
+        return None
+    return weights
+
+
+# 分列天干, 地支本身及藏干, 同一柱的多個藏干各有一筆
+def _quality_positions(features, subject):
+    pillars = constant.natal_pillars
+    branches = features["四支"]
+    if _branch_subject(subject):
+        return {"天干": (), "地支": tuple(p for p, b in zip(pillars, branches) if b in subject), "藏干": ()}
+    if subject == "日主":
+        return {"天干": ("day",), "地支": (), "藏干": ()}
+    source = features["十神依據"][features["五行組別"].get(subject, subject)]
+    stems = tuple(row["柱位"] for row in source["透干來源"])
+    hidden = tuple(row["柱位"] for row in source["藏干來源"])
+    if subject in constant.five_elements:
+        stems = tuple(p for p, s in zip(pillars, features["四干"]) if constant.stems_elements(s) == subject)
+        positions = tuple(p for p, b in zip(pillars, branches) if constant.branches_elements(b) == subject)
+    else:
+        positions = None # 十神在地支的計數口徑未指定, 不代入本氣或全部藏干
+    return {"天干": stems, "地支": positions, "藏干": hidden}
+
+
+def _quality_count(positions, scope = None, pillar = None):
+    if scope is None or positions[scope] is None:
+        return None
+    return len(positions[scope]) if pillar is None else positions[scope].count(pillar)
+
+
+def _quality_relations(natal, features):
+    relations = features["干支關係"]
+    relations["地支相刑"] = [{"柱位": list(row[:-1]), "刑": row[-1]} for row in analysis_relations.analyse_branch_punishments(natal)]
+    relations["墓庫"] = {p: monthly_storage_element(b) for p, b in zip(constant.natal_pillars, features["四支"]) if is_mixed_qi_month(b)}
+
+
+class StructureQualityModel:
+    def __init__(self, features, model, evidence):
+        self.features = features
+        self.model = model
+        model._check_rules()
+        self.structure = evidence
+        self.parameters = get_structure_quality_decisions()
+        self.index = {}
+        self.positions = {}
+        self.hidden = _quality_hidden_strengths(features)
+        self.hidden_total = sum(self.hidden.values()) if self.hidden is not None else None
+
+    def subject(self, name):
+        return self.features["五行組別"].get(name, name)
+
+    def locations(self, name):
+        if name not in self.positions:
+            self.positions[name] = _quality_positions(self.features, name)
+        return self.positions[name]
+
+    def presence(self, name, condition = "present"):
+        if _branch_subject(name):
+            if condition == "month_branch":
+                return self.features["月令依據"]["月支"] in name
+            branches = self.features["四支"]
+            return set(name).isdisjoint(branches) if condition == "absent" else set(name).issubset(branches)
+        day = self.features["日主依據"]
+        if name == day["五行"]:
+            return day["得地"] if condition == "rooted" else condition != "absent"
+        subject = self.subject(name)
+        return _following_direct_match(subject, condition, _following_subject(subject, self.features, True))
+
+    def strength(self, name, condition):
+        subject = self.subject(name)
+        if subject == "日主":
+            if condition not in ("light", "prosperous"):
+                return {"判定結果": None, "缺失字段": ("日主原始力量",)}
+            level = self.features["日主依據"]["日主強弱"]
+            section = "day_master_" + condition
+            return {"規則分類": section, "日主強弱": level, "判定結果": self.parameters[section].get(level, (None, None))[1]}
+        if condition == "root_light":
+            weight, total = None, self.hidden_total
+            if self.hidden is not None:
+                weight = sum(value for god, value in self.hidden.items() if subject in (god, _god_groups[god]))
+            ratio = _strength_ratio(weight, total)
+            trace = _quality_check(condition, {"root_proportion": ratio})
+            if ratio is None:
+                state = "根氣未明"
+            elif weight == 0:
+                state = "無根"
+            else:
+                state = "根輕" if trace["判定結果"] is True else "非根輕"
+            trace.update(藏干力量 = weight, 藏干總力量 = total, 根氣狀態 = state)
+            return trace
+        data = self.features["力量分布"]
+        field = "具體十神力量" if subject in constant.ten_gods else "十神組別力量"
+        weight, total = data[field].get(subject), data["總力量"]
+        if not total or weight is None:
+            ratio = None
+        elif subject in data.get("全局比例", {}):
+            ratio = data["全局比例"][subject]
+        else:
+            ratio = _strength_ratio(weight, total)
+        facts = {"global_proportion": ratio}
+        if condition != "prosperous":
+            return _quality_check(condition, facts)
+        action = self.model._evaluate("transformation", target = subject)
+        for key in ("monthly_main_qi", "human_command", "visible", "rooted"):
+            facts[key] = action["實際值"][key]
+        facts["combined"] = action["有效合化"]
+        trace = _quality_check(condition, facts)
+        trace["作用依據"] = ("effective", "transformation", None, subject)
+        return trace
+
+    def action(self, source, condition, target):
+        source, target = self.subject(source), self.subject(target)
+        if condition == "support" and target == "日主" and source in ("印星", "比劫"):
+            condition = "day_master_support"
+        ref = (condition, source, target)
+        row = self.model._evaluate(*ref)
+        objective = rule_matcher.logical_and((row["來源存在"], row["目標存在"], row["方向符合"]))
+        before = rule_matcher.logical_and((objective, row["工程門檻成立"]))
+        after = rule_matcher.logical_and((objective, row["有效作用"]))
+        if "日主" in (source, target) and condition != "day_master_support" and objective is not False:
+            before = after = None
+        return {
+            "作用依據": ("effective", *ref), "客觀作用": objective, "干擾前": before, "干擾後": after,
+            "判定結果": after, "未明原因": row["未明原因"] if after is None else (),
+            "缺失字段": ("日主原始力量",) if "日主" in (source, target) and after is None and condition != "day_master_support" else ()
+        }
+
+    def control(self, name, condition):
+        subject = self.subject(name)
+        trace = self.model._effective_control(subject)
+        facts = {"effective_control": trace["有效受制"]}
+        refs = [("control", subject)]
+        if condition == "damaged":
+            interference = self.model._evaluate("interference", target = subject)
+            refs.append(("interference", subject))
+            facts.update(effective_interference = interference["工程干擾"], structural_damage = None)
+        result = _quality_check(condition, facts)
+        result["作用依據"] = tuple(refs)
+        if self.presence(name) is not True:
+            result.update(判定結果 = None, 未明原因 = ("主體未見透藏",))
+        return result
+
+    def compatible(self, first, second):
+        a, b = self.subject(first), self.subject(second)
+        forward = self.action(a, "control", b)
+        reverse = self.action(b, "control", a)
+        interference = [self.model._evaluate("interference", target = name)["工程干擾"] for name in (a, b)]
+        result = _quality_check("compatible", {"forward_control": forward["判定結果"], "reverse_control": reverse["判定結果"], "effective_interference": rule_matcher.logical_or(interference)})
+        result["作用依據"] = (forward["作用依據"], reverse["作用依據"], ("interference", a), ("interference", b))
+        if self.presence(first) is not True or self.presence(second) is not True:
+            result.update(判定結果 = None, 未明原因 = ("兩主體未確認共存",))
+        return result
+
+    # 柱位相同仍須分干支; 客觀合會, 刑沖只定位參與者, 不推定合絆或破壞
+    def relation(self, name, condition):
+        positions = self.locations(name)
+        relations = self.features["干支關係"]
+        branches = positions["地支"] if positions["地支"] is not None else positions["藏干"]
+        if condition == "storage_damaged":
+            element = self.model.elements[self.features["十神依據"][self.subject(name)]["十神組別"]]
+            branches = tuple(p for p, e in relations["墓庫"].items() if e == element)
+        combined = condition in ("combined", "combined_away")
+        kinds = ("天干五合", "地支六合", "地支三合", "地支三會") if combined else ("地支六沖", "地支相刑")
+        refs = tuple((kind, i) for kind in kinds for i, row in enumerate(relations[kind]) if set(row["柱位"]).intersection(positions["天干"] if kind == "天干五合" else branches))
+        present = any(relations[kind] for kind in kinds)
+        if condition == "combined":
+            return {"判定結果": bool(refs), "關係依據": refs, "合絆": None}
+        if combined:
+            facts = {"combination_present": present, "subject_involved": bool(refs), "original_action_suppressed": None}
+        elif condition == "storage_damaged":
+            facts = {"storage_present": bool(branches), "storage_involved": True if refs else None, "structural_damage": None}
+        else:
+            facts = {"relation_present": present, "subject_involved": bool(refs)}
+            if condition == "punishment_clash_resolved":
+                facts.update(rescue_present = None, effective_rescue = None, original_damage = None)
+        return dict(_quality_check(condition, facts), 關係依據 = refs, 相關支位 = branches)
+
+    # 優先指回既有判定; 化神的主勢含指定日干五合, 不可借專旺的同五行判定
+    def structure_condition(self, name, condition, candidate):
+        if condition == "dominant" and name in (candidate.get("化神"), candidate.get("主勢對象")) and "主勢依據" in candidate:
+            category = "化氣格" if "化神" in candidate else "從強及專旺"
+            key = candidate["主勢依據"]
+        else:
+            category = "從弱格局"
+            subject = self.subject(name)
+            if condition == "strong" or (condition in ("pure", "complete_combination") and name in constant.five_elements):
+                category = "從強及專旺"
+                subject = name
+            key = ("structure", condition, subject)
+            if condition == "dominant":
+                key = next((k for k in self.structure[category] if k[:3] == key and (len(k) == 3 or k[3] != "joint")), key)
+            if key not in self.structure[category]:
+                if category == "從強及專旺":
+                    item = _dominant_condition(name, condition, self.features, self.model, _load_dominant_decisions(), {})
+                elif condition == "complete_combination" or name == "日主" and condition in ("pure", "dominant"):
+                    return {"判定結果": None, "缺失字段": ("適用的結構條件",)}
+                else:
+                    item = _following_condition("比劫" if name == "日主" and condition == "monthly_command" else subject, condition, self.features, self.model, _shared = True)
+                key = _following_evidence(item, self.structure[category])
+        trace = self.structure[category][key]["工程判定依據"]
+        return {"結構依據": (category, key), "判定結果": trace["判定結果"], "未明原因": trace.get("未明原因", ())}
+
+    def _evaluate(self, names, condition, candidate):
+        if condition == "金水傷官":
+            return {"判定結果": None, "缺失字段": ("金水傷官適用標準",)}
+        if any(not isinstance(s, str) for s in names):
+            return {"判定結果": None, "缺失字段": ("單一主勢或化神",)}
+        name = names[0]
+        if condition in ("present", "absent", "visible", "rooted", "month_branch"):
+            return {"判定結果": rule_matcher.logical_and(self.presence(s, condition) for s in names)}
+        if condition == "occurrence_count":
+            positions = self.locations(name)
+            return {"判定結果": _quality_count(positions), "分項計數": {k: _quality_count(positions, k) for k in positions}, "缺失字段": ("occurrence_count.scope",)}
+        if condition in ("insufficient", "light", "heavy", "excessive", "prosperous", "root_light"):
+            return self.strength(name, condition)
+        if condition in _action_directions:
+            return self.action(name, condition, names[1])
+        if condition == "mixed":
+            return _quality_check(condition, {"all_subjects_present": rule_matcher.logical_and(self.presence(s) for s in names)})
+        if condition in ("compatible", "controlled", "uncontrolled", "damaged", "storage_damaged") and "日主" in names:
+            return {"判定結果": None, "缺失字段": ("日主受制及作用依據",)}
+        if condition == "compatible":
+            return self.compatible(*names)
+        if condition in ("controlled", "uncontrolled", "damaged"):
+            return self.control(name, condition)
+        if condition in ("combined", "combined_away", "punishment_clash", "punishment_clash_resolved", "storage_damaged"):
+            return self.relation(name, condition)
+        if condition == "preserved":
+            return _quality_check(condition, {"original_action_present": None, "effective_action": None})
+        if condition in ("abandon", "adopted"):
+            return {"判定結果": None, "客觀存在": self.presence(name), "缺失字段": ("格局作用選擇",)}
+        return self.structure_condition(name, condition, candidate)
+
+    def resolve_subjects(self, subjects, candidate):
+        dynamic = {"主勢": candidate.get("主勢對象", candidate.get("十神組別")), "化神": candidate.get("化神")}
+        return tuple(dynamic.get(s, s) for s in subjects)
+
+    def match(self, number, values, candidate, scope = None):
+        subjects, condition, operator, expected = _quality_condition(values)
+        names = self.resolve_subjects(subjects, candidate)
+        key = (condition, *names)
+        if condition in ("damaged", "preserved", "combined_away", "adopted", "abandon", "dominant") or "化神" in subjects:
+            key += (scope or candidate["格局候選"],)
+        if key not in self.index:
+            trace = self._evaluate(names, condition, candidate)
+            if "化神" in subjects and condition == "complete_combination":
+                trace.update(地支合會 = trace["判定結果"], 判定結果 = None, 未明原因 = ("化氣格所需的合會條件未明",))
+            if trace["判定結果"] is None and not trace.get("未明原因"):
+                trace["未明原因"] = trace.get("缺失字段") or ("必要結構證據不足",)
+            self.index[key] = trace
+        trace = self.index[key]
+        matched = rule_matcher.match_condition(trace["判定結果"], operator, expected)
+        return {"規則行號": number, "原始規則": values, "實際主體": names, "工程依據": key, "條件成立": matched}

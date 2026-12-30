@@ -1,0 +1,54 @@
+
+[dominant_success_1]
+主勢 dominant
+主勢 pure
+
+[dominant_defect_1]
+官殺 control 日主
+
+[dominant_rescue_1]
+官殺 control 日主
+官殺 support 印星
+印星 support 日主
+cause dominant_defect_1
+adverse_action 官殺 control 日主
+rescue_action ?
+
+[transformation_success_1]
+化神 dominant
+化神 monthly_command
+化神 complete_combination
+limit semantics 化神成局指日干五合或地支合會未明
+
+[transformation_failure]
+?
+
+[transformation_defect]
+?
+
+[transformation_rescue]
+?
+
+[following_weak_success]
+?
+
+[following_weak_failure]
+?
+
+[following_weak_defect]
+?
+
+[following_weak_rescue]
+?
+
+[following_strong_success]
+?
+
+[following_strong_failure]
+?
+
+[following_strong_defect]
+?
+
+[following_strong_rescue]
+?

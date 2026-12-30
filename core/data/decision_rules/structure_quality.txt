@@ -1,0 +1,88 @@
+[insufficient]
+global_proportion < 0.10
+
+[light]
+global_proportion < 0.15
+
+[heavy]
+global_proportion >= 0.30
+
+[excessive]
+global_proportion >= 0.50
+
+[prosperous]
+global_proportion >= 0.30
+monthly_main_qi True
+human_command True
+visible True
+rooted True
+combined True
+
+[root_light]
+root_proportion > 0.00
+root_proportion < 0.15
+
+[day_master_light]
+極弱 True
+偏弱 True
+中和 False
+偏強 False
+極強 False
+
+[day_master_prosperous]
+極弱 False
+偏弱 False
+中和 False
+偏強 True
+極強 True
+
+[controlled]
+effective_control True
+
+[uncontrolled]
+effective_control False
+
+[mixed]
+all_subjects_present True
+
+[compatible]
+forward_control False
+reverse_control False
+effective_interference False
+
+[damaged]
+effective_control True
+effective_interference True
+structural_damage True
+
+[punishment_clash]
+relation_present True
+subject_involved True
+
+[punishment_clash_resolved]
+relation_present True
+subject_involved True
+rescue_present True
+effective_rescue True
+original_damage False
+
+[combined_away]
+combination_present True
+subject_involved True
+original_action_suppressed True
+
+[storage_damaged]
+storage_present True
+storage_involved True
+structural_damage True
+
+[preserved]
+original_action_present True
+effective_action True
+
+[rescue]
+original_adverse_action True
+rescue_action_present True
+effective_rescue True
+target_match True
+adverse_action_suppressed True
