@@ -32,6 +32,10 @@ def ordinary_structure_candidate_group(candidate):
 # 保留所有候選來源及規則依據, 不判斷成格
 def collect_ordinary_structure_candidates(four_pillars, command_results = None, structure_system = None):
     analysis = structure_rules.collect_structure_analysis(four_pillars, command_results, structure_system)
+    return _ordinary_candidates(analysis, command_results)
+
+
+def _ordinary_candidates(analysis, command_results):
     features = analysis["格局基礎特徵"]
     selection = analysis["格局取用規則"]
     candidates = {}
@@ -364,6 +368,10 @@ def resolve_ordinary_structure(analysis):
 # 普通格局分析統一入口
 def analyse_ordinary_structure(four_pillars, command_results = None, structure_system = None):
     analysis = collect_ordinary_structure_candidates(four_pillars, command_results, structure_system)
+    return _ordinary_decisions(analysis)
+
+
+def _ordinary_decisions(analysis):
     analysis = evaluate_ordinary_structure_selection(analysis)
     analysis["普通格局判定依據"] = collect_ordinary_structure_decisions(analysis)
     analysis["普通格局判定"] = resolve_ordinary_structure(analysis)
@@ -401,9 +409,10 @@ def following_condition_evidence_type(condition):
         return -1
     if "工程判定依據" in condition:
         return 2 if condition["工程判定依據"].get("功能未支援") else 1
-    if condition.get("條件") in ("present", "absent", "visible", "rooted", "rootless", "excluded", "month_branch", "complete_combination"):
+    if condition.get("條件") in ("present", "absent", "visible", "rooted", "rootless", "excluded", "month_branch", "complete_combination", "hour_pillar"):
         return 0
-    if condition.get("主體") == "日主" and condition.get("條件") in constant.five_elements:
+    if condition.get("主體") == "日主" and (condition.get("條件") in constant.five_elements or
+            condition.get("條件") in structure_rules.transformation_structures.values()):
         return 0
     return -1
 
@@ -492,7 +501,7 @@ def _condition_decision(condition, evidence_type):
         return result
     name = condition["條件"]
     evidence = condition["工程判定依據"]
-    if name in ("strong", "complete_combination"):
+    if name in ("strong", "complete_combination", "intervening"):
         return result
     if "期望有效作用" in evidence:
         # 來源確定不存在或已確認有效時可核對正反兩種期望, 未達門檻不能證明無剋
@@ -514,7 +523,7 @@ def _condition_decision(condition, evidence_type):
             return False
     if name == "combined": # 合會不存在或候選化神不符
         facts = evidence["實際值"]
-        if facts["combination_present"] is False or facts["target_element_match"] is False:
+        if facts["combination_present"] is False or facts["target_element_match"] is False or facts.get("day_master_involved") is False:
             return False
     # 工程成立結果作為文獻初步支持
     return True if result is True else None
@@ -929,17 +938,10 @@ def analyse_following_structure(four_pillars, structure_system = None, birth_dat
     features = structure_rules.collect_following_structure_features(four_pillars, birth_datetime, command_system)
     system = structure_rules._resolve_following_structure_system(structure_system)
     model = structure_rules.EffectiveRelationModel(features)
-    matches = structure_rules._match_following_sections(system, structure_rules._load_following_structure(system), features, model)
-    decisions = collect_following_final_decisions(matches, _shared = True)
-    common = decisions["共用從格裁決"]
-    candidates = _finialise_following_candidates(decisions["從格候選裁決"], common)
-    resolution = resolve_following_structure(candidates, _shared = True)
-    evidence = {}
-    literature = _following_literature(matches, decisions["文獻章節裁決"], evidence)
-    # 引用已轉存, 匯出模型快照前先釋放逐行匹配容器
-    del matches
-    _following_candidate_refs(candidates, common, resolution, literature)
-    literature["共用從格裁決"] = common
+    return _structure_output(features, model, *_following_analysis(system, features, model))
+
+# 獨立入口與統一入口共用分段裁決, 有效作用只在所有查詢完成後匯出
+def _structure_output(features, model, evidence, literature, candidates, resolution):
     return {
         "客觀特徵": features,
         "工程證據": {"有效作用": model.export_evidence(), "結構判定": evidence},
@@ -947,6 +949,19 @@ def analyse_following_structure(four_pillars, structure_system = None, birth_dat
         "候選格局": candidates,
         "綜合裁決": resolution
     }
+
+def _following_analysis(system, features, model, metadata = None):
+    matches = structure_rules._match_following_sections(system, structure_rules._load_following_structure(system), features, model)
+    decisions = collect_following_final_decisions(matches, _shared = True)
+    common = decisions["共用從格裁決"]
+    candidates = _finialise_following_candidates(decisions["從格候選裁決"], common)
+    resolution = resolve_following_structure(candidates, _shared = True)
+    evidence = {}
+    literature = _following_literature(matches, decisions["文獻章節裁決"], evidence, metadata)
+    del matches # 引用已轉存, 匯出模型快照前先釋放逐行匹配容器
+    _following_candidate_refs(candidates, common, resolution, literature)
+    literature["共用從格裁決"] = common
+    return evidence, literature, candidates, resolution
 
 
 # 固定欄位保留三態原值; 診斷按需獨立返回, 不把原文或工程鍵展成特徵列
@@ -981,8 +996,7 @@ def collect_dominant_structure_decisions(matches):
         for record in exceptions["規則裁決"]:
             action = following_exception_evidence(record, _shared = True)
             record.update(例外類型 = action["例外類型"], 例外成立 = action["例外成立"], 豁免範圍 = action.get("豁免範圍"), 豁免裁決 = action.get("豁免裁決"))
-        evidence = {purpose: {"來源": key, "依據": sections[key]} for purpose, key in sources.items()
-                    if purpose == "基本條件" or sections[key]["規則存在"]}
+        evidence = {purpose: {"來源": key, "依據": sections[key]} for purpose, key in sources.items() if purpose == "基本條件" or sections[key]["規則存在"]}
         decision = basic["章節裁決"]
         # 各節仍按共用三態規則整合; 日主五行與該格明列的五行不符時, 不列作未明競爭
         if any(row["原始規則"] == ("日主", subject) and row["文獻裁決"] is False for row in basic["規則裁決"]):
@@ -1006,7 +1020,10 @@ def analyse_dominant_structure(four_pillars, structure_system = None, birth_date
     system = structure_rules._resolve_dominant_structure_system(structure_system)
     features = structure_rules.collect_dominant_structure_features(four_pillars, birth_datetime, command_system)
     model = structure_rules.EffectiveRelationModel(features)
-    matches, dominance = structure_rules._match_dominant_sections(system, features, model)
+    return _structure_output(features, model, *_dominant_analysis(system, features, model))
+
+def _dominant_analysis(system, features, model, concentration = None, metadata = None):
+    matches, dominance = structure_rules._match_dominant_sections(system, features, model, concentration)
     decisions = collect_dominant_structure_decisions(matches)
     candidates = decisions["候選格局"]
     evidence = {}
@@ -1014,12 +1031,250 @@ def analyse_dominant_structure(four_pillars, structure_system = None, birth_date
     for candidate in candidates.values():
         item = dominance[candidate["主勢對象"]]
         candidate["主勢依據"] = structure_rules._following_evidence(item, evidence)
-    metadata = structure_rules.get_dominant_structure_metadata(system)
+    if metadata is None:
+        metadata = structure_rules.get_dominant_structure_metadata(system)
     literature = _following_literature(matches, decisions["文獻章節裁決"], evidence, metadata)
-    return {
-        "客觀特徵": features,
-        "工程證據": {"有效作用": model.export_evidence(), "結構判定": evidence},
-        "文獻裁決": literature,
-        "候選格局": candidates,
-        "綜合裁決": resolve_dominant_structure(candidates)
+    return evidence, literature, candidates, resolve_dominant_structure(candidates)
+
+########## /////----------化氣格候選及文獻裁決----------///// ##########
+# 基本章節僅確認日主及指定五合, 附加條件逐行保留, 不推定必要或充分條件
+def collect_transformation_structure_decisions(matches):
+    sections = collect_following_section_decisions(matches)["規則分類"]
+    candidates = {}
+    for section, pair in structure_rules.transformation_structures.items():
+        element = rules.stem_five_element(*pair)
+        name = pair + "化" + element
+        sources = {"基本條件": section, "附加條件": section + "_conditions"}
+        basic, conditions = (sections[key] for key in sources.values())
+        if conditions["文獻狀態"] == "有記錄":
+            conditions["章節裁決"] = None
+        evidence = {purpose: {"來源": key, "依據": sections[key]} for purpose, key in sources.items()}
+        limits = coverage(evidence)
+        decision = None
+        if basic["文獻狀態"] == "排除" or basic["反證依據"]:
+            decision = False
+        if basic["文獻狀態"] == "有記錄":
+            limits[section] = ("基本規則不足以確認入格, 附加條件組合未明",)
+        candidates[name] = {
+            "格局候選": name, "候選類型": "化氣格", "指定五合": pair, "化神": element,
+            "文獻依據": sources, "文獻覆蓋限制": limits, "文獻狀態": basic["文獻狀態"],
+            "基本裁決": basic["章節裁決"], "附加條件裁決": conditions["章節裁決"],
+            "真化裁決": None, "假化裁決": None, "候選裁決": decision
+        }
+    return {"規則版本": matches["規則版本"], "文獻章節裁決": sections, "候選格局": candidates}
+
+
+def resolve_transformation_structure(candidates):
+    return _resolve_structure_candidates(candidates, [])
+
+
+########## /////----------化氣格分析總入口----------///// ##########
+def analyse_transformation_structure(four_pillars, structure_system = None, birth_datetime = None, command_system = None):
+    system = structure_rules._resolve_transformation_structure_system(structure_system)
+    features = structure_rules.collect_transformation_structure_features(four_pillars, birth_datetime, command_system)
+    model = structure_rules.EffectiveRelationModel(features)
+    return _structure_output(features, model, *_transformation_analysis(system, features, model))
+
+
+def _transformation_analysis(system, features, model, concentration = None, metadata = None):
+    matches, combinations, dominance = structure_rules._match_transformation_sections(system, features, model, concentration)
+    decisions = collect_transformation_structure_decisions(matches)
+    candidates = decisions["候選格局"]
+    evidence = {}
+    parameters = structure_rules._load_transformation_decisions()
+    for section in ("true_transformation", "false_transformation"):
+        evidence["structure", section] = {"工程判定依據": structure_rules._undefined_transformation(section, parameters)}
+    for candidate in candidates.values():
+        item = combinations[candidate["指定五合"]]
+        facts = item["工程判定依據"]["實際值"]
+        candidate.update(
+            客觀五合 = facts["combination_present"], 日干參與 = facts["day_master_involved"],
+            有效合化 = facts["effective_transformation"], 五合依據 = structure_rules._following_evidence(item, evidence),
+            主勢依據 = structure_rules._following_evidence(dominance[candidate["化神"]], evidence),
+            真化依據 = ("structure", "true_transformation"), 假化依據 = ("structure", "false_transformation")
+        )
+    if metadata is None:
+        metadata = structure_rules.get_transformation_structure_metadata(system)
+    literature = _following_literature(matches, decisions["文獻章節裁決"], evidence, metadata)
+    return evidence, literature, candidates, resolve_transformation_structure(candidates)
+
+
+########## /////----------普通格局與特殊格局統一裁決----------///// ##########
+# 月令特殊格局與外取用分列, 適用取用規則不等於確認成格
+def _ordinary_analysis(natal, system, features, shared):
+    source = structure_rules._structure_source(structure_rules.structure_selection_path, system, structure_rules._load_structure_selection)
+    monthly = structure_rules._structure_source(structure_rules.monthly_special_path, system, structure_rules._load_monthly_special)
+    coverage = {"取用": source["文獻狀態"], "月令特殊格局": monthly["文獻狀態"]}
+    literature = dict(source, 規則版本 = system, 月令文獻資訊 = monthly["文獻資訊"], 月令文獻狀態 = monthly["文獻狀態"])
+    candidates = {}
+    resolution = {"主格": None, "判定狀態": "文獻覆蓋不足", "判定依據": coverage.copy()}
+    if monthly["文獻狀態"] != "有記錄":
+        return literature, candidates, resolution, coverage
+    command = features["月令依據"]["人元司令"]
+    basis = structure_rules.collect_structure_features(natal, command, system, _shared = shared)
+    special = basis["月令特殊格局"]
+    literature["月令特殊格局"] = special
+    _, records = structure_rules._load_monthly_special(system)
+    literature["月令原始規則"] = records[natal["day"][0]].copy()
+    # 其餘月令及全局關係已在共用特徵中, 月令透藏只另列普通取格所需的分項
+    features["普通格局"] = {
+        "本氣格局候選": basis["月令本氣"]["本氣格局候選"],
+        "月令透干": {k: v for k, v in basis["月令透干"].items() if k not in features["月令依據"]},
+        "雜氣月令": basis["雜氣月令"], "全局格局候選": basis["全局格局候選"],
+        "人元司令格局候選": basis["人元司令格局候選"]
     }
+    selection = None
+    if source["文獻狀態"] == "有記錄":
+        selection = structure_rules.collect_structure_selection(natal, system, _features = basis)
+        analysis = _ordinary_candidates({"格局基礎特徵": basis, "格局取用規則": selection}, command)
+        analysis = _ordinary_decisions(analysis)
+        resolution = analysis["普通格局判定"]
+        evidence = analysis["普通格局判定依據"]
+        literature.update(原始規則 = structure_rules.get_structure_selection_rules(system), 格局取用規則 = selection, 普通格局取用候選 = analysis["普通格局取用候選"], 普通格局判定依據 = evidence)
+        coverage.update(規則缺失候選 = tuple(evidence["規則缺失候選"]), 尚未支援 = tuple(evidence["可能適用的未支援規則"]), 月令未明 = tuple(name for name, state in special.items() if state is None))
+        for name, item in analysis["普通格局候選"].items():
+            # 來源支持只用於選格, 未被選為主格不等於有反證
+            state = True if name == resolution["主格"] or name in resolution["兼格"] else None
+            candidates[name] = dict(item, 候選裁決 = state, 候選存在 = True)
+    for name in ("建祿", "月劫", "陽刃"):
+        use = "陽刃取用" if name == "陽刃" else "祿劫取用"
+        present = special[name]
+        if selection is not None and use == "祿劫取用":
+            present = selection[use]["適用依據"][name]["格局候選"]
+        candidates[name] = {
+            "格局候選": name, "候選類型": "月令特殊格局", "月令候選": special[name], "候選存在": present,
+            "取用依據": use if selection is not None else None,
+            "候選裁決": False if selection is not None and present is False else None
+        }
+    return literature, candidates, resolution, coverage
+
+
+# 普通格局沿用既有主兼, 兼用及相容性判定, 不把十神組別與其具體十神視為兩票
+def _ordinary_relations(candidates, resolution):
+    relations = {}
+    # 其他方向尚未釐清時, 已匹配的主兼規則仍可確認兩者的關係
+    for name, item in candidates.items():
+        for source in item.get("來源依據", ()):
+            if source["來源"] == "主格候選" and source["依據"]["條件匹配"] is True:
+                pair = source["依據"]
+                if name == pair["主格候選"] and pair["兼格候選"] in candidates:
+                    relations[name, pair["兼格候選"]] = "主兼"
+    joint = resolution.get("雜氣兼用候選", ())
+    # 只從月令本氣或司令取得的客觀候選, 沒有文獻取用方向, 不擴大互斥範圍
+    relevant = set(resolution.get("文獻支持候選", ())) | set(resolution.get("文獻未確定候選", ()))
+    for first, second in combinations(sorted(relevant.intersection(candidates)), 2):
+        if (first, second) in relations or (second, first) in relations:
+            continue
+        if first in joint and second in joint:
+            relations[first, second] = "兼用"
+            continue
+        compatible = ordinary_structure_compatible(first, second)
+        if compatible is not None:
+            relations[first, second] = "相容" if compatible else "互斥"
+    return relations
+
+
+# 只按已知關係判斷競爭, 未明關係另列, 不由類別次序推算優先級
+def _resolve_unified_candidates(states, relations, unsupported = (), blocked = ()):
+    groups = {True: [], False: [], None: []}
+    subordinate = {child for (_, child), kind in relations.items() if kind in ("主兼", "子類型", "外取用")}
+    for name in sorted(states):
+        if name not in subordinate:
+            groups[states[name]].append(name)
+    supported, pending = groups[True], groups[None]
+    active = sorted(set(supported + pending).difference(unsupported))
+    unknown, conflicts, competing = [], [], set()
+    for first, second in combinations(active, 2):
+        relation = relations.get((first, second), relations.get((second, first)))
+        if relation == "互斥":
+            competing.update((first, second))
+            if states[first] is states[second] is True:
+                conflicts.append((first, second))
+        elif relation is None:
+            unknown.append((first, second))
+    selected = result = None
+    if conflicts:
+        reason = "多個互斥候選成立"
+    elif len(supported) > 1:
+        reason = "多個候選成立, 尚無唯一主格依據"
+    elif supported:
+        name = supported[0]
+        if name in competing:
+            reason = "成立候選仍有未明互斥候選"
+        elif name in blocked:
+            reason = "所屬類別尚有未決競爭或轉格"
+        else:
+            selected, result = name, True
+            reason = "已評估範圍內唯一成立, 無已知互斥候選待決"
+    elif pending or not states:
+        reason = "尚無成立候選, 文獻或條件未明"
+    else:
+        result = False
+        reason = "已評估範圍內所有候選均已排除"
+    return {
+        "最終格局": selected, "判定結果": result, "成立候選": tuple(supported), "排除候選": tuple(groups[False]),
+        "未明候選": tuple(pending), "未支援候選": tuple(sorted(unsupported)), "競爭候選": tuple(sorted(competing)),
+        "候選衝突": tuple(conflicts), "候選關係": relations, "候選關係未明": tuple(unknown), "裁決依據": reason
+    }
+
+
+def resolve_structure(candidates, decisions, coverage):
+    ordinary = candidates["普通格局"]
+    relations = _ordinary_relations(ordinary, decisions["普通格局"])
+    states, unsupported, blocked = {}, set(), set()
+    for category, items in candidates.items():
+        local = decisions[category]
+        unsupported.update(local.get("未支援候選", ()))
+        if local.get("最終格局") is None:
+            blocked.update(local.get("成立候選", ()))
+        for name, item in items.items():
+            states[name] = item["候選裁決"]
+            if category == "普通格局":
+                if item.get("取用依據") and item["候選存在"] is True:
+                    relations[name, item["取用依據"]] = "外取用" if name in ("建祿", "月劫") else "陽刃取用"
+                if local["判定狀態"] == "文獻覆蓋不足":
+                    unsupported.add(name)
+            elif item.get("從格類型"):
+                relations[name, item["從格類型"]] = "子類型"
+    result = _resolve_unified_candidates(states, relations, unsupported, blocked)
+    # 保留類別內原有競爭, 不據此宣告跨類別互斥
+    local_competition = set()
+    for local in decisions.values():
+        if local.get("成立候選") and (local.get("未明競爭候選") or local.get("候選衝突")):
+            local_competition.update(local["成立候選"])
+            local_competition.update(local["未明競爭候選"])
+    result["競爭候選"] = tuple(sorted(local_competition.union(result["競爭候選"])))
+    result.update(分類裁決 = decisions, 文獻覆蓋 = coverage, 文獻覆蓋受限 = any(item["覆蓋受限"] for item in coverage.values()))
+    return result
+
+
+# 每一類的結構引用只在本類工程索引內查找, 有效作用引用則共用同一快照
+def analyse_structure(four_pillars, structure_system = None, birth_datetime = None, command_system = None):
+    system = structure_rules._resolve_unified_structure_system(structure_system)
+    natal = {p: four_pillars[p] for p in constant.natal_pillars}
+    features, shared = structure_rules.collect_unified_structure_features(natal, birth_datetime, command_system)
+    evidence, literature, candidates, decisions, coverage = {}, {}, {}, {}, {}
+    name = "普通格局"
+    literature[name], candidates[name], decisions[name], limits = _ordinary_analysis(natal, system, features, shared)
+    limited = (limits["取用"] != "有記錄") or (limits["月令特殊格局"] != "有記錄") or (bool(limits.get("規則缺失候選"))) or (limits.get("尚未支援")) or (limits.get("月令未明"))
+    coverage[name] = dict(limits, 覆蓋受限 = limited)
+    evidence[name] = {}
+    model = structure_rules.EffectiveRelationModel(features)
+    concentration = {}
+    categories = (
+        ("從弱格局", structure_rules.following_structure_path, structure_rules._load_following_structure, _following_analysis, ()),
+        ("從強及專旺", structure_rules.dominant_structure_path, structure_rules._load_dominant_structure, _dominant_analysis, (concentration,)),
+        ("化氣格", structure_rules.transformation_structure_path, structure_rules._load_transformation_structure, _transformation_analysis, (concentration,))
+    )
+    for name, path, load, analyse, args in categories:
+        source = structure_rules._structure_source(path, system, load)
+        if source["文獻狀態"] != "有記錄":
+            literature[name] = dict(source, 規則版本 = system)
+            candidates[name], evidence[name] = {}, {}
+            decisions[name] = {"最終格局": None, "文獻覆蓋受限": True}
+        else:
+            # 沿用覆蓋檢查取得的同一體系文獻資訊
+            evidence[name], literature[name], candidates[name], decisions[name] = analyse(system, features, model, *args, metadata = source["文獻資訊"])
+        coverage[name] = {"文獻狀態": source["文獻狀態"], "覆蓋受限": decisions[name]["文獻覆蓋受限"]}
+    resolution = resolve_structure(candidates, decisions, coverage)
+    return _structure_output(features, model, evidence, literature, candidates, resolution)

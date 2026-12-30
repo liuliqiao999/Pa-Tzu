@@ -1,0 +1,49 @@
+[transform_earth]
+日主 甲己
+甲己 combined 土
+
+[transform_earth_conditions]
+辰戌丑未午 month_branch
+土 hour_command
+戊辰 hour_pillar
+戊 intervening 甲己 False
+
+[transform_metal]
+日主 乙庚
+乙庚 combined 金
+
+[transform_metal_conditions]
+巳酉丑申 month_branch
+金 hour_command
+庚辰 hour_pillar
+甲 intervening 乙庚 False
+
+[transform_water]
+日主 丙辛
+丙辛 combined 水
+
+[transform_water_conditions]
+申子辰亥 month_branch
+水 hour_command
+壬辰 hour_pillar
+丁 visible False
+
+[transform_wood]
+日主 丁壬
+丁壬 combined 木
+
+[transform_wood_conditions]
+亥卯未寅 month_branch
+木 hour_command
+甲辰 hour_pillar
+丙 visible False
+
+[transform_fire]
+日主 戊癸
+戊癸 combined 火
+
+[transform_fire_conditions]
+寅午戌巳 month_branch
+火 hour_command
+丙辰 hour_pillar
+己 visible False

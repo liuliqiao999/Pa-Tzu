@@ -1,0 +1,27 @@
+[combined]
+combination_present True
+day_master_involved True
+target_element_match True
+effective_transformation True
+
+[intervening]
+intervening_stem_present True
+
+[dominant]
+internal_scope 木 火 土 金 水
+global_proportion >= 0.40
+dominance_margin >= 0.15
+monthly_main_qi True
+human_command True
+visible True
+rooted True
+combined True
+
+[hour_command]
+?
+
+[true_transformation]
+?
+
+[false_transformation]
+?

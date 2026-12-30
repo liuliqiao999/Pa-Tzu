@@ -1,0 +1,34 @@
+[transform_earth]
+日主 甲己
+甲己 combined 土
+
+[transform_earth_conditions]
+?
+
+[transform_metal]
+日主 乙庚
+乙庚 combined 金
+
+[transform_metal_conditions]
+?
+
+[transform_water]
+日主 丙辛
+丙辛 combined 水
+
+[transform_water_conditions]
+?
+
+[transform_wood]
+日主 丁壬
+丁壬 combined 木
+
+[transform_wood_conditions]
+?
+
+[transform_fire]
+日主 戊癸
+戊癸 combined 火
+
+[transform_fire_conditions]
+?

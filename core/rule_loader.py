@@ -77,7 +77,7 @@ def read_rule_lines(file_path):
 
 
 # 章節頭以欄位為 None 表示, 保留空節, 原文與行號, 讓各讀取器按原順序校驗
-# 指定固定章名時共用章節檢查，其餘格式保留各自的錯誤診斷
+# 指定固定章名時共用章節檢查, 其餘格式保留各自的錯誤診斷
 def iter_section_rows(file_path, names = None, label = None):
     section = None
     seen = set()
@@ -97,8 +97,8 @@ def iter_section_rows(file_path, names = None, label = None):
             yield number, section, line, line.split()
 
 
-# 兩份工程檔共用欄位驗證, 每節須完整且每個鍵只出現一次, 保存原始行號
-def _read_decision_sections(file_path, section_fields, limits, allow_unknown = False, pair_section = None, *, text_fields = (), set_fields = ()):
+# 工程檔共用欄位驗證, 每節須完整且每個鍵只出現一次, 保存原始行號
+def _read_decision_sections(file_path, section_fields, limits, allow_unknown = False, pair_section = None, text_fields = (), set_fields = ()):
     states = {"True": True, "False": False}
     if allow_unknown:
         states["?"] = None
@@ -115,7 +115,11 @@ def _read_decision_sections(file_path, section_fields, limits, allow_unknown = F
         key = fields[0]
         numeric = key in limits
         # 只有領域指定的章節及欄位可接受文字或多值, 保留原序供領域校驗重複項
-        if (section, key) in set_fields:
+        if section_fields[section] == ("?",):
+            if fields != ["?"]: # 僅明列整節未定義的章節接受獨立標記, 不當作空條件
+                raise ValueError(f"{location}: Expected ? in {section}: {line}")
+            expected = None
+        elif (section, key) in set_fields:
             if len(fields) < 2:
                 raise ValueError(f"{location}: Invalid fields in {section}: {line}")
             expected = tuple(fields[1:])

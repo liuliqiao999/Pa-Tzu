@@ -10,6 +10,7 @@ import constant
 import rules
 import rule_loader
 import rule_matcher
+import analysis_seasonal
 from analysis_five_elements import _strength_ratio
 from effective_relations import EffectiveRelationModel, _action_directions, _load_effective_relations, effective_relation_file
 from rule_loader import _read_decision_sections
@@ -29,6 +30,14 @@ dominant_structures = {
     "cong_ge": ("從革", "金"), "run_xia": ("潤下", "水")
 }
 dominant_structure_sections = tuple(section + suffix for section in dominant_structures for suffix in ("", "_conditions", "_exceptions"))
+transformation_structure_path = structure_data_path / "transformation_structure"
+_transformation_decision_source = "decision_rules/transformation_structure.txt"
+transformation_decision_file = structure_data_path.parent / _transformation_decision_source
+transformation_structures = {
+    "transform_earth": "甲己", "transform_metal": "乙庚", "transform_water": "丙辛",
+    "transform_wood": "丁壬", "transform_fire": "戊癸"
+}
+transformation_structure_sections = tuple(section + suffix for section in transformation_structures for suffix in ("", "_conditions"))
 _following_decision_source = "decision_rules/following_structure.txt"
 following_decision_file = structure_data_path.parent / _following_decision_source
 monthly_special_sections = ("jian_lu", "yang_ren", "yue_jie")
@@ -822,7 +831,7 @@ def _parse_monthly_special_branches(value):
 
 
 # 讀取及解析月令特殊格局規則
-def _read_monthly_special_sections(file_path):
+def _read_monthly_special_sections(file_path, _records = None):
     sections = {}
     for line_number, section, _, values in rule_loader.iter_section_rows(file_path, monthly_special_sections, "monthly special"):
         if values is None:
@@ -837,6 +846,8 @@ def _read_monthly_special_sections(file_path):
             raise ValueError(f"Duplicate day stem at line {line_number}")
         try:
             sections[section][day_stem] = _parse_monthly_special_branches(branches)
+            if _records is not None:
+                _records.setdefault(day_stem, {})[section] = (line_number, tuple(values))
         except ValueError as error:
             raise ValueError(f"{file_path.name}, line {line_number}: {error}") from error
     for section in monthly_special_sections:
@@ -971,18 +982,22 @@ def get_structure_selection_metadata(structure_system = None):
 
 
 # 取用與從格共用分節和行號處理, 分別保留開放章名及從格整節標記的校驗
-def _read_structure_sections(file_path, following = False, *, dominant = False):
+def _read_structure_sections(file_path, following = False, dominant = False, transformation = False):
     kind = "structure selection"
     sections = {}
-    if following or dominant:
-        kind = "following structure" if following else "dominant structure"
-        names = following_structure_sections if following else dominant_structure_sections
-        validate = _validate_following_structure_rule if following else _validate_dominant_structure_rule
+    validate = None
+    if transformation:
+        kind, names, validate = "transformation structure", transformation_structure_sections, _validate_transformation_structure_rule
+    elif following:
+        kind, names, validate = "following structure", following_structure_sections, _validate_following_structure_rule
+    elif dominant:
+        kind, names, validate = "dominant structure", dominant_structure_sections, _validate_dominant_structure_rule
+    if validate:
         god_names = set(constant.ten_gods) | set(constant.ten_god_groups)
     for line_number, section, _, fields in rule_loader.iter_section_rows(file_path):
         location = f"{file_path.name}, line {line_number}"
         if fields is None:
-            if (following or dominant) and section not in names:
+            if validate and section not in names:
                 raise ValueError(f"{location}: Invalid {kind} section: {section}")
             if not section.isidentifier():
                 raise ValueError(f"{location}: Invalid structure selection section")
@@ -994,7 +1009,7 @@ def _read_structure_sections(file_path, following = False, *, dominant = False):
         if section is None:
             raise ValueError(f"{location}: Missing {kind} section")
         values = tuple(fields)
-        if following or dominant:
+        if validate:
             if values in seen:
                 raise ValueError(f"{location}: Duplicate rule in {section}: {values}")
             marker = values in (("?",), ("-",))
@@ -1310,7 +1325,8 @@ def get_structure_selection_rule(section, conditions, structure_system = None):
 @lru_cache(maxsize = None)
 def _load_monthly_special(structure_system):
     file_path = rule_loader.get_rule_file(monthly_special_path, structure_system)
-    return _read_monthly_special_sections(file_path)
+    records = {}
+    return _read_monthly_special_sections(file_path, records), records
 
 
 # 根據日干及格局類型返回適用月支
@@ -1320,7 +1336,8 @@ def get_monthly_special_branches(day_stem, structure_type, structure_system = No
     if structure_type not in monthly_special_sections:
         raise ValueError("Invalid monthly special structure type")
     structure_system = _resolve_monthly_special_system(structure_system)
-    branches = _load_monthly_special(structure_system)[structure_type][day_stem]
+    sections, _ = _load_monthly_special(structure_system)
+    branches = sections[structure_type][day_stem]
     return list(branches) if branches is not None else None
 
 
@@ -1356,7 +1373,7 @@ def monthly_special_structure_candidates(four_pillars, structure_system = None):
         raise ValueError("Invalid day stem")
     if month_branch not in constant.twelve_branches:
         raise ValueError("Invalid month branch")
-    sections = _load_monthly_special(structure_system)
+    sections, _ = _load_monthly_special(structure_system)
     return {name: rule_matcher.match_condition(month_branch, "in", sections[key][day_stem]) for name, key in (("建祿", "jian_lu"), ("陽刃", "yang_ren"), ("月劫", "yue_jie"))}
 
 ########## /////----------從格文獻規則----------///// ##########
@@ -1555,13 +1572,16 @@ def get_dominant_structure_section(section, structure_system = None):
     return _structure_section(system, section, _load_dominant_structure(system).get(section))
 
 
+_element_dominant_fields = ("internal_scope", "global_proportion", "dominance_margin", "monthly_main_qi", "human_command", "visible", "rooted", "combined")
+
+
 # 專旺在五行內比較, 不套用十神組內比例; 三合和三會分別核對後取 OR
 @lru_cache(maxsize = 1)
 def _load_dominant_decisions():
     fields = {
         "strong": tuple(constant.strength),
         "dominant": _following_decision_fields["dominant"],
-        "element_dominant": ("internal_scope", "global_proportion", "dominance_margin", "monthly_main_qi", "human_command", "visible", "rooted", "combined"),
+        "element_dominant": _element_dominant_fields,
         "pure": _following_decision_fields["pure"],
         "complete_combination": ("three_combine", "three_meeting")
     }
@@ -1577,6 +1597,78 @@ def _load_dominant_decisions():
         line, scope = decisions[name]["internal_scope"]
         if len(scope) != len(members) or set(scope) != set(members):
             raise ValueError(f"{dominant_decision_file}, line {line}: Invalid {name} internal_scope: {scope}")
+    return decisions
+
+
+########## /////----------化氣格文獻及工程規則----------///// ##########
+def get_default_transformation_structure_system():
+    return rule_loader.get_default_rule_system(transformation_structure_path)
+
+
+def get_transformation_structure_systems():
+    return rule_loader.get_rule_systems(transformation_structure_path)
+
+
+@lru_cache(maxsize = None)
+def _resolve_transformation_structure_system(structure_system):
+    return rule_loader.resolve_rule_system(transformation_structure_path, structure_system)
+
+
+def get_transformation_structure_metadata(structure_system = None):
+    return rule_loader.get_rule_metadata(transformation_structure_path, structure_system)
+
+
+# 章名限定五合及化神, 不從附加條件推定成格規則
+def _validate_transformation_structure_rule(section, values, god_names):
+    pair = transformation_structures[section.removesuffix("_conditions")]
+    element = rules.stem_five_element(*pair)
+    if not section.endswith("_conditions"):
+        if values in (("日主", pair), (pair, "combined", element)):
+            return
+    elif len(values) == 2:
+        subject, condition = values
+        if subject == element and condition in ("dominant", "monthly_command", "hour_command"):
+            return
+        if condition in ("month_branch", "present") and _branch_subject(subject) and len(set(subject)) == len(subject):
+            return
+        if condition == "hour_pillar" and len(subject) == 2 and subject[0] in constant.ten_stems and subject[1] in constant.twelve_branches:
+            return
+    elif values[0] in constant.ten_stems and values[1:] in (("visible", "False"), ("intervening", pair, "False")):
+        return
+    raise ValueError(f"Invalid transformation structure rule: {values}")
+
+
+@lru_cache(maxsize = None)
+def _load_transformation_structure(structure_system):
+    file_path = rule_loader.get_rule_file(transformation_structure_path, structure_system)
+    return _read_structure_sections(file_path, transformation = True)
+
+
+def get_transformation_structure_rules(structure_system = None):
+    return _load_transformation_structure(_resolve_transformation_structure_system(structure_system)).copy()
+
+
+def get_transformation_structure_section(section, structure_system = None):
+    if section not in transformation_structure_sections:
+        raise ValueError(f"Invalid transformation structure section: {section}")
+    system = _resolve_transformation_structure_system(structure_system)
+    return _structure_section(system, section, _load_transformation_structure(system).get(section))
+
+
+@lru_cache(maxsize = 1)
+def _load_transformation_decisions():
+    fields = {
+        "combined": ("combination_present", "day_master_involved", "target_element_match", "effective_transformation"),
+        "intervening": ("intervening_stem_present",), "dominant": _element_dominant_fields,
+        "hour_command": ("?",), "true_transformation": ("?",), "false_transformation": ("?",)
+    }
+    decisions = _read_decision_sections(
+        transformation_decision_file, fields, dict.fromkeys(("global_proportion", "dominance_margin"), 1),
+        set_fields = (("dominant", "internal_scope"),)
+    )
+    line, scope = decisions["dominant"]["internal_scope"]
+    if len(scope) != len(constant.five_elements) or set(scope) != set(constant.five_elements):
+        raise ValueError(f"{transformation_decision_file}, line {line}: Invalid dominant internal_scope: {scope}")
     return decisions
 
 
@@ -1733,11 +1825,13 @@ def _attach_following_roots(natal, sources, day_master, roots):
                 row["加權根氣"] = weighted.copy()
 
 # 所有依賴柱位順序及權重的計算均限於年, 月, 日, 時四柱, 不讀取格局文獻
-def collect_following_structure_features(four_pillars, birth_datetime = None, command_system = None):
+def collect_following_structure_features(four_pillars, birth_datetime = None, command_system = None, _ordinary = None):
     natal = {p: four_pillars[p] for p in constant.natal_pillars}
     external = external_structure_candidates(natal)
     visibility = monthly_hidden_stem_visibility(natal)
     relations = _following_relations(natal, visibility)
+    if _ordinary is not None:
+        _ordinary.update(全局格局候選 = external, 月令透干 = visibility, 干支關係 = relations)
     distribution, overall_support = _following_strength_distribution(natal)
     day_master = _following_day_master(natal, overall_support)
     roots = {day_master["日主"]: day_master["得地"]}
@@ -1750,7 +1844,6 @@ def collect_following_structure_features(four_pillars, birth_datetime = None, co
     # 司令依實際交節時刻及獨立分日表, 不改寫月支本氣, 日主得令分數或原局力量
     if birth_datetime is not None:
         try:
-            import analysis_seasonal
             month["人元司令"] = analysis_seasonal.analyse_command(natal, birth_datetime, command_system)
         except (ModuleNotFoundError, FileNotFoundError, ValueError, TypeError) as error:
             month["司令未明原因"] = str(error)
@@ -1950,8 +2043,7 @@ def _single_dominant(parameters, metrics, source, action, trace, hhi, entropy, s
     numeric, structural = _following_dominant_checks(parameters, facts)
     trace.update(實際值 = facts, 數值主勢 = numeric, 結構支持 = structural, 合化依據 = combination)
     # 內部範圍有量, 目標無透藏, 無力量且無候選合化來源, 才有足夠反證
-    if (scope_weight and source["客觀存在"] is False and own_weight == 0 and combination["target_element_match"] is False
-            and actual["monthly_main_qi"] is False and actual["human_command"] is not True):
+    if (scope_weight and source["客觀存在"] is False and own_weight == 0 and combination["target_element_match"] is False and actual["monthly_main_qi"] is False and actual["human_command"] is not True):
         trace["反證"] = "目標無透藏, 無力量且無候選合化來源"
         return False
     if (metrics["C"]) and (numeric is True) and (structural is True):
@@ -2024,8 +2116,7 @@ def _following_sufficient_facts(item, features, weak):
 
 
 def _following_composite(item, trace):
-    # 只將客觀存在, 根氣或已確認的有效作用當作獨立反證; 單憑 weak 映射未達
-    # 或某項作用未達數值門檻, 均不足以否定綜合條件
+    # 只將客觀存在, 根氣或已確認的有效作用當作獨立反證; 單憑 weak 映射未達; 或某項作用未達數值門檻, 均不足以否定綜合條件
     checks = trace["條件結果"]
     counter = tuple(k for k, matched in checks.items() if matched is False and k != "weak")
     if counter:
@@ -2125,8 +2216,7 @@ def _following_condition(subject, condition, features, model = None, target = No
         evaluate = model._evaluate if _shared else model.evaluate
     # 文獻主勢的合化分支與 combined 共用同一目標的第二階段工程合化結果
     # 單一主勢只適用於非生扶組別及其具體十神, 聯合主勢在整行統計
-    if condition == "combined" or (condition == "dominant" and not joint
-            and evidence["十神組別"] in features["力量分布"]["非生扶內部比例"]):
+    if condition == "combined" or (condition == "dominant" and not joint and evidence["十神組別"] in features["力量分布"]["非生扶內部比例"]):
         result["工程作用依據"] = evaluate("transformation", target = subject)
     if condition in ("dominant", "pure", "uncontrolled"):
         sources = features["十神依據"]
@@ -2229,7 +2319,7 @@ def _match_following_record(line_number, values, match):
 
 
 # 一次只讀取指定體系 各節獨立記錄原文狀態,真從及假從均不在此判定
-def match_following_structure_rules(four_pillars, structure_system = None, _features = None, *, birth_datetime = None, command_system = None):
+def match_following_structure_rules(four_pillars, structure_system = None, _features = None, birth_datetime = None, command_system = None):
     structure_system = _resolve_following_structure_system(structure_system)
     rules_by_section = _load_following_structure(structure_system)
     features = collect_following_structure_features(four_pillars, birth_datetime, command_system) if _features is None else _features
@@ -2274,6 +2364,10 @@ def _match_structure_sections(structure_system, rules_by_section, names, match_r
 # 同一日干下五行與十神組別一一對應, 沿用三干及四支藏干力量, 日干只用於辨認日主
 def collect_dominant_structure_features(four_pillars, birth_datetime = None, command_system = None):
     features = collect_following_structure_features(four_pillars, birth_datetime, command_system)
+    return _add_dominant_features(four_pillars, features)
+
+
+def _add_dominant_features(four_pillars, features):
     day = features["日主依據"]
     day["五行"] = constant.stems_elements(day["日主"])
     features["四支"] = tuple(four_pillars[p][1] for p in constant.natal_pillars)
@@ -2285,31 +2379,49 @@ def collect_dominant_structure_features(four_pillars, birth_datetime = None, com
 
 
 # HHI 及標準化熵均按 S 正規化, 聯合主勢 J = S 時 Q 只供診斷
-def _dominant_structure_metrics(subject, data, parameters):
+def _dominant_structure_metrics(subject, data, parameters, concentration = None):
     subjects = subject if isinstance(subject, tuple) else (subject,)
     scope = parameters["internal_scope"][1]
-    strengths = data["五行力量" if subject in constant.five_elements else "十神組別力量"]
-    metrics = _dominance_metrics(strengths, subjects, scope)
-    proportions = {name: _strength_ratio(strengths.get(name), metrics["W_S"]) for name in scope}
-    hhi, entropy = _following_concentration(proportions.values())
+    field = "五行力量" if subject in constant.five_elements else "十神組別力量"
+    strengths = data[field]
+    # 專旺與化氣的同層同 J, S 可共用原始統計, 此處 C 固定為同層其餘成員
+    # 僅限當次命盤, 各自核對工程門檻及合化來源, 不共用判定或可變輸出
+    key = (field, scope)
+    stats_key = (field, scope, subjects)
+    if concentration is not None and stats_key in concentration:
+        metrics = concentration[stats_key].copy()
+    else:
+        metrics = _dominance_metrics(strengths, subjects, scope)
+        if concentration is not None:
+            concentration[stats_key] = metrics.copy()
+    # 集中度只依力量層級及 S
+    if concentration is not None and key in concentration:
+        proportions, hhi, entropy = concentration[key]
+        proportions = proportions.copy()
+    else:
+        proportions = {name: _strength_ratio(strengths.get(name), metrics["W_S"]) for name in scope}
+        hhi, entropy = _following_concentration(proportions.values())
+        if concentration is not None:
+            concentration[key] = (proportions, hhi, entropy)
     metrics.update(內部比例 = proportions, HHI = hhi, Entropy = entropy)
     return metrics
 
 
-def _dominant_trace(section, parameters, facts):
+def _dominant_trace(section, parameters, facts, source = _dominant_decision_source):
     applied = {name: value for name, (_, value) in parameters.items() if name in facts}
     return {
-        "規則檔案": _dominant_decision_source, "規則分類": section,
+        "規則檔案": source, "規則分類": section,
         "規則行號": tuple(parameters[name][0] for name in applied), "參數": applied, "實際值": facts
     }
 
 
 # 各候選共用同一有效作用模型; 五行主勢只借用對應組別的透藏, 司令及合化依據
-def _dominant_structure_item(subject, features, model, decisions):
+def _dominant_structure_item(subject, features, model, decisions, combination = None, concentration = None):
     element = subject in constant.five_elements
-    section = "element_dominant" if element else "dominant"
+    section = "element_dominant" if element and combination is None else "dominant"
+    source = _dominant_decision_source if combination is None else _transformation_decision_source
     parameters = decisions[section]
-    metrics = _dominant_structure_metrics(subject, features["力量分布"], parameters)
+    metrics = _dominant_structure_metrics(subject, features["力量分布"], parameters, concentration)
     item = {"主體": subject, "條件": "dominant", "條件成立": None}
     if isinstance(subject, tuple):
         facts = {"global_proportion": metrics["P_J"], "internal_proportion": metrics["Q_J"], "D_max": metrics["D_max"], "D_rest": metrics["D_rest"], "HHI": metrics["HHI"], "Entropy": metrics["Entropy"]}
@@ -2319,9 +2431,12 @@ def _dominant_structure_item(subject, features, model, decisions):
     else:
         group = features["五行組別"].get(subject, subject)
         action = model._evaluate("transformation", target = group)
+        if combination is not None:
+            # 化氣格的合化支持只取本組日干五合, 其餘透藏及月令沿用原局
+            action = {"實際值": action["實際值"], "客觀合會": combination["combination_present"], "候選化神相符": combination["target_element_match"], "有效合化": combination["effective_transformation"]}
         trace = {"主勢模式": "element" if element else parameters["mode"][1]}
         result = _single_dominant(parameters, metrics, features["十神依據"][group], action, trace, metrics["HHI"], metrics["Entropy"], metrics["W_S"], metrics["W_J"])
-        trace.update(_dominant_trace(section, parameters, trace["實際值"]))
+        trace.update(_dominant_trace(section, parameters, trace["實際值"], source))
         trace["判定結果"] = item["條件成立"] = result
         item["工程作用依據"] = action
         item["作用引用"] = ("effective", "transformation", None, group)
@@ -2397,16 +2512,13 @@ def _dominant_condition(subject, condition, features, model, decisions, dominanc
     elif element and condition in ("complete_combination", "pure"):
         if condition == "complete_combination":
             relations = features["干支關係"]
-            facts = {key: any(row["候選五行"] == subject for row in relations[kind])
-                     for key, kind in (("three_combine", "地支三合"), ("three_meeting", "地支三會"))}
+            facts = {key: any(row["候選五行"] == subject for row in relations[kind]) for key, kind in (("three_combine", "地支三合"), ("three_meeting", "地支三會"))}
         else:
             action = model._evaluate("interference", target = group)
             # 組外透藏是否算競爭未明, 沒有其他五行時才可確認無競爭
-            others = tuple(e for e, g in features["五行組別"].items()
-                           if e != subject and (e == day["五行"] or features["十神依據"][g]["客觀存在"] is not False))
+            others = tuple(e for e, g in features["五行組別"].items() if e != subject and (e == day["五行"] or features["十神依據"][g]["客觀存在"] is not False))
             facts = {"competing_presence": None if others else False, "effective_interference": action["工程干擾"]}
-            item.update(工程作用依據 = action, 作用引用 = ("interference", group),
-                        主體依據 = features["十神依據"][group], 組外透藏 = others)
+            item.update(工程作用依據 = action, 作用引用 = ("interference", group), 主體依據 = features["十神依據"][group], 組外透藏 = others)
             if others:
                 item["覆蓋限制"] = "五行競爭範圍未明"
         parameters = decisions[condition]
@@ -2447,18 +2559,144 @@ def _match_dominant_record(line_number, values, match):
     }
 
 
-def _match_dominant_sections(system, features, model):
+def _match_dominant_sections(system, features, model, concentration = None):
     decisions = _load_dominant_decisions()
-    dominance = {subject: _dominant_structure_item(subject, features, model, decisions) for _, subject in dominant_structures.values()}
+    dominance = {subject: _dominant_structure_item(subject, features, model, decisions, concentration = concentration) for _, subject in dominant_structures.values()}
     match = partial(_dominant_condition, features = features, model = model, decisions = decisions, dominance = dominance)
     matches = _match_structure_sections(system, _load_dominant_structure(system), dominant_structure_sections, _match_dominant_record, match)
     return matches, dominance
 
 
-def match_dominant_structure_rules(four_pillars, structure_system = None, _features = None, *, birth_datetime = None, command_system = None):
+def match_dominant_structure_rules(four_pillars, structure_system = None, _features = None, birth_datetime = None, command_system = None):
     system = _resolve_dominant_structure_system(structure_system)
     features = collect_dominant_structure_features(four_pillars, birth_datetime, command_system) if _features is None else _features
     matches, _ = _match_dominant_sections(system, features, EffectiveRelationModel(features))
+    return _copy_evidence(matches)
+
+
+########## /////----------化氣格條件匹配----------///// ##########
+def collect_transformation_structure_features(four_pillars, birth_datetime = None, command_system = None):
+    features = collect_dominant_structure_features(four_pillars, birth_datetime, command_system)
+    features["四干"] = tuple(four_pillars[p][0] for p in constant.natal_pillars)
+    return features
+
+
+# 同一化神可另有地支合會或其他柱位的五合, 只引用同一候選的第二階段結果
+def _transformation_combined(pair, features, model, parameters):
+    element = rules.stem_five_element(*pair)
+    group = features["五行組別"][element]
+    action = model._evaluate("transformation", target = group)
+    checks = {row["候選"]: row["有效合化"] for row in action["候選判定"]}
+    rows = []
+    for relation in features["干支關係"]["天干五合"]:
+        positions = tuple(p for p in constant.natal_pillars if p in relation["柱位"])
+        stems = tuple(features["四干"][constant.natal_pillars.index(p)] for p in positions)
+        if len(stems) != 2 or set(stems) != set(pair):
+            continue
+        candidate = ("天干五合", positions, relation["候選五行"])
+        target = rule_matcher.match_condition(candidate[2], "==", element)
+        effective = rule_matcher.logical_and((target, checks.get(candidate)))
+        # 在同一組柱位內核對全部工程條件, 再對逐組結果取 OR
+        facts = {"combination_present": True, "day_master_involved": "day" in positions, "target_element_match": target, "effective_transformation": effective}
+        results = {name: rule_matcher.match_condition(facts[name], "==", expected) for name, (_, expected) in parameters.items()}
+        rows.append({
+            "柱位": positions, "天干": stems, "日干參與": facts["day_master_involved"],
+            "候選化神相符": target, "有效合化": effective, "條件結果": results,
+            "條件成立": rule_matcher.logical_and(results.values()),
+            "候選依據": ("candidate", candidate, group) if candidate in checks else None
+        })
+    involved = [row for row in rows if row["日干參與"]]
+    facts = {
+        "combination_present": bool(rows), "day_master_involved": bool(involved),
+        "target_element_match": rule_matcher.logical_or(row["候選化神相符"] for row in rows),
+        "effective_transformation": rule_matcher.logical_or(row["有效合化"] for row in involved)
+    }
+    trace = _dominant_trace("combined", parameters, facts, _transformation_decision_source)
+    result = rule_matcher.logical_or(row["條件成立"] for row in involved)
+    trace.update(化神 = element, 候選判定 = rows, 判定結果 = result)
+    return {"主體": pair, "條件": "combined", "條件成立": result, "工程判定依據": trace, "作用引用": ("effective", "transformation", None, group)}
+
+
+# 阻隔只查兩端之間的天干; 日干有多個對象且結果不同時不替文獻取捨
+def _transformation_intervening(stem, pair, features, combination, parameters):
+    positions = constant.natal_pillars
+    line, expected = parameters["intervening_stem_present"]
+    rows = []
+    for candidate in combination["工程判定依據"]["候選判定"]:
+        left, right = (positions.index(p) for p in candidate["柱位"])
+        between = tuple(positions[left + 1:right])
+        stems = features["四干"][left + 1:right]
+        present = rule_matcher.logical_or(rule_matcher.match_condition(value, "==", stem) for value in stems)
+        matched = rule_matcher.match_condition(present, "==", expected)
+        rows.append({
+            "柱位": candidate["柱位"], "日干參與": candidate["日干參與"], "候選依據": candidate["候選依據"],
+            "中間柱位": between, "中間天干": stems,
+            "實際值": {"intervening_stem_present": present}, "條件成立": rule_matcher.logical_not(matched)
+        })
+    states = {row["條件成立"] for row in rows if row["日干參與"]}
+    result = states.pop() if len(states) == 1 else None
+    trace = {
+        "規則檔案": _transformation_decision_source, "規則分類": "intervening", "規則行號": (line,),
+        "參數": {"intervening_stem_present": expected}, "指定五合": pair, "候選判定": rows, "判定結果": result
+    }
+    return {"主體": stem, "條件": "intervening", "條件成立": result, "工程判定依據": trace}
+
+
+def _undefined_transformation(section, decisions):
+    line, result = decisions[section]["?"]
+    return {"規則檔案": _transformation_decision_source, "規則分類": section, "規則行號": line, "原始標記": ("?",), "判定結果": result, "未明原因": "工程標準未定義"}
+
+
+def _transformation_condition(values, features, model, decisions, combinations, dominance):
+    subject, condition = values[:2]
+    day = features["日主依據"]["日主"]
+    if subject == "日主":
+        result = rule_matcher.match_condition(day, "in", condition)
+        return {"主體": subject, "條件": condition, "主體依據": day, "條件成立": result}
+    if condition == "combined":
+        return combinations[subject]
+    if condition == "intervening":
+        pair = values[2]
+        return _transformation_intervening(subject, pair, features, combinations[pair], decisions[condition])
+    if condition == "hour_command":
+        return {"主體": subject, "條件": condition, "條件成立": None, "覆蓋限制": "時令判定標準未定義", "工程判定依據": _undefined_transformation(condition, decisions)}
+    if condition == "hour_pillar":
+        hour = (features["四干"][-1], features["四支"][-1])
+        result = rule_matcher.match_condition(hour, "==", tuple(subject))
+        return {"主體": subject, "條件": condition, "主體依據": hour, "條件成立": result}
+    if condition == "visible":
+        # 具體十神對應單一天干, 透干來源不含日干及藏干
+        god = _ten_god(day, subject)
+        source = features["十神依據"][god]
+        visible = None if source["透干來源"] is None else _following_direct_match(god, condition, source)
+        return {"主體": subject, "條件": condition, "主體依據": visible, "條件成立": rule_matcher.logical_not(visible)}
+    return _dominant_condition(subject, condition, features, model, decisions, dominance)
+
+
+def _match_transformation_record(line_number, values, match):
+    item = match(values)
+    return {"規則行號": line_number, "原始規則": values, "條件成立": item["條件成立"], "客觀依據": [item], "含未明條件": False, "文獻動作": None}
+
+
+def _match_transformation_sections(system, features, model, concentration = None):
+    decisions = _load_transformation_decisions()
+    combinations, dominance = {}, {}
+    for pair in transformation_structures.values():
+        item = _transformation_combined(pair, features, model, decisions["combined"])
+        combinations[pair] = item
+        trace = item["工程判定依據"]
+        element = trace["化神"]
+        dominance[element] = _dominant_structure_item(element, features, model, decisions, combination = trace["實際值"], concentration = concentration)
+        dominance[element]["工程判定依據"]["五合依據"] = ("structure", "combined", pair)
+    match = partial(_transformation_condition, features = features, model = model, decisions = decisions, combinations = combinations, dominance = dominance)
+    matches = _match_structure_sections(system, _load_transformation_structure(system), transformation_structure_sections, _match_transformation_record, match)
+    return matches, combinations, dominance
+
+
+def match_transformation_structure_rules(four_pillars, structure_system = None, _features = None, birth_datetime = None, command_system = None):
+    system = _resolve_transformation_structure_system(structure_system)
+    features = collect_transformation_structure_features(four_pillars, birth_datetime, command_system) if _features is None else _features
+    matches, _, _ = _match_transformation_sections(system, features, EffectiveRelationModel(features))
     return _copy_evidence(matches)
 
 
@@ -2472,6 +2710,8 @@ def _following_evidence(item, evidence, joint = None):
     key = ("structure", name, subject)
     if name in _action_directions and "作用依據" in item:
         key += (item["作用依據"]["目標"],)
+    elif name == "intervening" and "指定五合" in trace:
+        key += (trace["指定五合"],)
     elif name == "dominant":
         stats = trace.get("主勢統計")
         if stats:
@@ -2480,14 +2720,13 @@ def _following_evidence(item, evidence, joint = None):
             key += (joint,)
     if key in evidence:
         return key
-
     # 主體及目標的透藏, 力量分布, 月令與生扶由客觀特徵按名稱取得
     row = {"工程判定依據": trace}
     for field in ("十神組成", "組外透藏", "干擾來源存在", "合會依據", "有效受制"):
         if field in item:
             row[field] = item[field]
     # 未支援條件可能與其他體系的作用同名, 只引用本次模型實際查過的作用
-    if "工程作用依據" not in item:
+    if "工程作用依據" not in item and "作用引用" not in item:
         evidence[key] = row
         return key
     if name in _action_directions:
@@ -2521,15 +2760,51 @@ def _following_record_refs(record, evidence):
 
 
 ########## /////----------格局綜合特徵----------///// ##########
+# 只在統一入口建立一次全局依據, 司令資料錯誤直接交由呼叫方處理
+def collect_unified_structure_features(four_pillars, birth_datetime = None, command_system = None):
+    ordinary = {}
+    features = collect_following_structure_features(four_pillars, _ordinary = ordinary)
+    _add_dominant_features(four_pillars, features)
+    features["四干"] = tuple(four_pillars[p][0] for p in constant.natal_pillars)
+    if birth_datetime is not None:
+        import analysis_seasonal
+        features["月令依據"]["人元司令"] = analysis_seasonal.analyse_command(four_pillars, birth_datetime, command_system)
+    elif command_system is not None:
+        import seasonal_rules
+        seasonal_rules.get_command_metadata(command_system)
+    return features, ordinary
+
+
+# 普通格局只取月支參與的三合三會, 五合則核對月令藏干透出柱位
+def _monthly_relations(relations):
+
+    def monthly_rows(kind):
+        rows = []
+        for row in relations[kind]:
+            if kind == "天干五合":
+                if not row["月令藏干透出柱位"]:
+                    continue
+            elif "month" not in row["柱位"]:
+                continue
+            item = row.copy()
+            item["五行"] = item.pop("候選五行")
+            rows.append(item)
+        return rows
+
+    branches = {"月令三合": monthly_rows("地支三合"), "月令三會": monthly_rows("地支三會")}
+    clashes = [p for row in relations["地支六沖"] if "month" in row["柱位"] for p in row["柱位"] if p != "month"]
+    return branches, clashes, monthly_rows("天干五合")
+
+
 # 整合原局格局基礎特徵,不判斷最終格局
-def collect_structure_features(four_pillars, command_results = None, structure_system = None):
+def collect_structure_features(four_pillars, command_results = None, structure_system = None, _shared = None):
     day_stem = four_pillars["day"][0]
     month_branch = four_pillars["month"][1]
     # 全局分析已校驗日干及月支, 月令明細獨立保存
-    external_candidates = external_structure_candidates(four_pillars)
+    external_candidates = external_structure_candidates(four_pillars) if _shared is None else _shared["全局格局候選"]
     month = external_candidates["全局藏干分析"]["month"]
     hidden_ten_gods = month["藏干十神"].copy()
-    visibility = monthly_hidden_stem_visibility(four_pillars)
+    visibility = monthly_hidden_stem_visibility(four_pillars) if _shared is None else _shared["月令透干"]
     main_qi = visibility["月令藏干"][0]
     main_qi_ten_god = hidden_ten_gods[0]
     main_qi_structure = month["藏干格局候選"][0]
@@ -2537,9 +2812,12 @@ def collect_structure_features(four_pillars, command_results = None, structure_s
     visible_ten_gods = monthly_visible_ten_gods(four_pillars, _visibility = visibility, _ten_gods = hidden_ten_gods)
     visible_candidates = monthly_visible_structure_candidates(four_pillars, _ten_gods = visible_ten_gods)
     # 月令地支關係
-    branch_combinations = monthly_branch_combinations(four_pillars)
-    branch_clashes = monthly_branch_clashes(four_pillars)
-    stem_combinations = monthly_stem_combinations(four_pillars, _visibility = visibility) # 月令天干五合
+    if _shared is None:
+        branch_combinations = monthly_branch_combinations(four_pillars)
+        branch_clashes = monthly_branch_clashes(four_pillars)
+        stem_combinations = monthly_stem_combinations(four_pillars, _visibility = visibility)
+    else:
+        branch_combinations, branch_clashes, stem_combinations = _monthly_relations(_shared["干支關係"])
     mixed_qi = monthly_mixed_qi_features(four_pillars, _clashes = branch_clashes) # 雜氣月令
     command_candidates = command_structure_candidates(command_results)
     # 月令特殊格局
@@ -2568,8 +2846,7 @@ def collect_structure_selection(four_pillars, structure_system = None, _features
         raise ValueError("Inconsistent structure systems")
     sections = _load_structure_selection(structure_system)
     # 半合與拱合僅保存原文,不據此推斷取格
-    supported = ("monthly_basis", "visibility", "combination", "mixed_qi", "monthly_special", "structure_classification",
-                 "transformation", "coexisting", "conditional_structure", *_lu_jie_sections, *_yang_ren_sections)
+    supported = ("monthly_basis", "visibility", "combination", "mixed_qi", "monthly_special", "structure_classification", "transformation", "coexisting", "conditional_structure", *_lu_jie_sections, *_yang_ren_sections)
     unsupported = {key: rows for key, rows in sections.items() if key not in supported}
     partial = tuple(row for row in sections.get("combination", ()) if row[1][0] in ("half_combine", "arched_combine"))
     if partial:
@@ -2618,6 +2895,9 @@ def collect_structure_analysis(four_pillars, command_results = None, structure_s
 # 清除所有格局規則緩存
 def clear_structure_rules_cache():
     _ten_god.cache_clear()
+    _load_transformation_decisions.cache_clear()
+    _load_transformation_structure.cache_clear()
+    _resolve_transformation_structure_system.cache_clear()
     _load_dominant_decisions.cache_clear()
     _load_dominant_structure.cache_clear()
     _resolve_dominant_structure_system.cache_clear()
@@ -2631,3 +2911,26 @@ def clear_structure_rules_cache():
     _load_monthly_special.cache_clear()
     _load_structure_selection.cache_clear()
     _structure_selection_index.cache_clear()
+
+
+########## /////----------統一格局文獻覆蓋----------///// ##########
+# 先核對各自的 registry, 只有規則文件缺失可降為覆蓋不足, 解析及校驗錯誤仍須拋出
+def _structure_source(path, system, load):
+    if system not in rule_loader.get_rule_systems(path):
+        return {"文獻狀態": "未註冊", "文獻資訊": None}
+    metadata = rule_loader.get_rule_metadata(path, system)
+    try:
+        load(system)
+    except FileNotFoundError:
+        return {"文獻狀態": "缺失", "文獻資訊": metadata}
+    return {"文獻狀態": "有記錄", "文獻資訊": metadata}
+
+
+# 未指定時統一採普通取格的默認體系, 各類別不得再回退到其他體系
+def _resolve_unified_structure_system(structure_system):
+    if structure_system is None:
+        return get_default_structure_selection_system()
+    paths = (structure_selection_path, monthly_special_path, following_structure_path, dominant_structure_path, transformation_structure_path)
+    if not any(structure_system in rule_loader.get_rule_systems(path) for path in paths):
+        raise ValueError(f"Invalid rule system: {structure_system}")
+    return structure_system
