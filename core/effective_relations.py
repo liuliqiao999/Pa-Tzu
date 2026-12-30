@@ -107,7 +107,7 @@ class EffectiveRelationModel:
         self._controls = {}
         self._candidate_checks = {}
         self._rules = None
-        # 按「種類, 實際參與柱位, 候選化神」去重, 不把同柱天干和地支視為同一參與者
+        # 按(種類, 實際參與柱位, 候選化神)去重, 不把同柱天干和地支視為同一參與者
         order = constant.natal_pillars
         self._candidates = tuple(dict.fromkeys((kind, tuple(p for p in order if p in row["柱位"]), row["候選五行"]) for kind in ("天干五合", "地支六合", "地支三合", "地支三會") for row in features["干支關係"][kind]))
 
@@ -420,7 +420,6 @@ class EffectiveRelationModel:
             evidence["control", target] = dict(trace, 剋制來源 = refs)
         for (candidate, group), row in self._candidate_checks.items():
             evidence["candidate", candidate, group] = _copy_relation_trace(row)
-
         for key, trace in self._results.items():
             section, source, target = key
             if section == "transformation":
@@ -428,19 +427,10 @@ class EffectiveRelationModel:
                 control_ref = ("control", control["目標"]) if control is not None else None
                 rows = []
                 for row in trace["候選判定"]:
-                    rows.append({
-                        "候選依據": ("candidate", row["候選"], control["目標"]),
-                        "有效合化": row["有效合化"], "未明原因": row["未明原因"]
-                    })
-                result = {
-                    "未明原因": trace["未明原因"], "化神受制依據": control_ref,
-                    "候選判定": rows, "有效合化": trace["有效合化"]
-                }
+                    rows.append({"候選依據": ("candidate", row["候選"], control["目標"]), "有效合化": row["有效合化"], "未明原因": row["未明原因"]})
+                result = {"未明原因": trace["未明原因"], "化神受制依據": control_ref, "候選判定": rows, "有效合化": trace["有效合化"]}
             else:
-                result = {
-                    "未明原因": trace["未明原因"], "來源存在": trace["來源存在"], "目標存在": trace["目標存在"],
-                    "干擾依據": ("interference", source), "有效作用": trace["有效作用"]
-                }
+                result = {"未明原因": trace["未明原因"], "來源存在": trace["來源存在"], "目標存在": trace["目標存在"], "干擾依據": ("interference", source), "有效作用": trace["有效作用"]}
                 if section == "day_master_support":
                     for field in ("客觀存在", "基礎生扶", "生扶受制"):
                         result[field] = trace[field]
