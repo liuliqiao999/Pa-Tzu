@@ -821,11 +821,11 @@ def following_subtype_selection(candidate, common, decision):
 # 統一基本候選及真假從類型裁決
 def evaluate_following_final_selection(decisions):
     common = decisions["共用從格裁決"]
-    return _finialise_following_candidates(deepcopy(decisions["從格候選裁決"]), common)
+    return _finalise_following_candidates(deepcopy(decisions["從格候選裁決"]), common)
 
 
 # 入口新建的候選不另行返回, 直接補全裁決; 公開分段介面仍隔離呼叫方的資料
-def _finialise_following_candidates(candidates, common):
+def _finalise_following_candidates(candidates, common):
     for candidate in candidates.values():
         decision = following_candidate_decision(candidate)
         candidate["候選裁決"] = decision
@@ -954,7 +954,7 @@ def _following_analysis(system, features, model, metadata = None):
     matches = structure_rules._match_following_sections(system, structure_rules._load_following_structure(system), features, model)
     decisions = collect_following_final_decisions(matches, _shared = True)
     common = decisions["共用從格裁決"]
-    candidates = _finialise_following_candidates(decisions["從格候選裁決"], common)
+    candidates = _finalise_following_candidates(decisions["從格候選裁決"], common)
     resolution = resolve_following_structure(candidates, _shared = True)
     evidence = {}
     literature = _following_literature(matches, decisions["文獻章節裁決"], evidence, metadata)
